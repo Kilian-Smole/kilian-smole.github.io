@@ -332,9 +332,9 @@ h2,h3{margin:0}
 .track i{position:absolute;bottom:2px;transform:translateX(-50%) scaleX(-1);font-style:normal;font-size:36px;line-height:1;transition:left .08s}
 .track b{position:absolute;right:-14px;bottom:2px;font-size:30px;line-height:1}
 .cards{display:flex;gap:14px;align-items:center;perspective:400px}
-.card{width:clamp(70px,22vmin,120px);aspect-ratio:3/4;border-radius:14px;background:#fff;display:grid;place-items:center;font-size:clamp(34px,11vmin,64px);line-height:1;box-shadow:0 5px 0 rgba(0,0,0,.3)}
-.card.old{opacity:.45;transform:scale(.75) rotate(-8deg)}
-.card.flipin{animation:flipin .18s ease-out}
+.pcard{width:clamp(70px,22vmin,120px);aspect-ratio:3/4;border-radius:14px;background:#fff;display:grid;place-items:center;font-size:clamp(34px,11vmin,64px);line-height:1;box-shadow:0 5px 0 rgba(0,0,0,.3)}
+.pcard.old{opacity:.45;transform:scale(.75) rotate(-8deg)}
+.pcard.flipin{animation:flipin .18s ease-out}
 @keyframes flipin{from{transform:rotateY(90deg)}}
 .cups{position:relative;width:min(100%,380px);height:clamp(100px,30vmin,160px)}
 .cup{position:absolute;bottom:0;width:31%;height:100%;transform:translateX(-50%);border:0;background:none;padding:0;color:inherit;transition-property:left;transition-timing-function:ease-in-out}
@@ -359,7 +359,7 @@ h2,h3{margin:0}
 @media (prefers-reduced-motion:reduce){
   .pop,.bump,.cf,h1 span,.intro h3,.count{animation:none}
   .zone,.start,.balloon,.all summary,.all summary::after,.mode,.cup,.cup .hat,.track i{transition:none}
-  .card.flipin{animation:none}
+  .pcard.flipin{animation:none}
   .all.anim li{animation:none}
 }
 </style>
@@ -1581,14 +1581,14 @@ h2,h3{margin:0}
         const SYM = ['🍒', '🍋', '🍇', '🍉', '⭐', '🍀'];
         const frozen = Array(S.n).fill(0);
         let prev = -1, cur = rnd(SYM.length), n = 0, match = false, grace = 0;
-        setAll('play', `<div class="cards"><div class="card old emo"></div><div class="card new emo">${SYM[cur]}</div></div><p class="sub">Gleiche Karte? Schnapp!</p>`);
+        setAll('play', `<div class="cards"><div class="pcard old emo"></div><div class="pcard new emo">${SYM[cur]}</div></div><p class="sub">Gleiche Karte? Schnapp!</p>`);
         const next = () => {
           if (match) grace = performance.now() + 200;
           n++; prev = cur;
           match = n > 2 && rand() < 0.3;
           if (match) cur = prev; else { do { cur = rnd(SYM.length); } while (cur === prev); }
           zones.forEach((z, p) => {
-            const o = q(p, '.card.old'), c = q(p, '.card.new');
+            const o = q(p, '.pcard.old'), c = q(p, '.pcard.new');
             if (o) o.textContent = SYM[prev];
             if (c) { c.textContent = SYM[cur]; c.classList.remove('flipin'); void c.offsetWidth; c.classList.add('flipin'); }
           });

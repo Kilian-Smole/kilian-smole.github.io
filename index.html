@@ -403,7 +403,7 @@ h2,h3{margin:0}
     </section>
 
     <div class="modes">
-      <button type="button" class="mode solo-card" id="go-solo"><span class="mode-icon emo" aria-hidden="true">🏃</span><b>Solo-Abenteuer</b><span>Ein Knopf, verrückte Upgrades, Münzen sammeln</span><em id="best-label">Rekord: 0 m</em></button>
+      <button type="button" class="mode solo-card" id="go-solo"><span class="mode-icon emo" aria-hidden="true">🏃</span><b>Solo-Abenteuer</b><span>Ein Knopf, verrückte Upgrades, so weit wie möglich kommen</span><em id="best-label">Rekord: 0 m</em></button>
       <button type="button" class="mode online-card" id="go-online"><span class="mode-icon emo" aria-hidden="true">📱</span><b>Mehrere Handys</b><span>Raum-Code teilen, jeder spielt auf seinem Handy</span><em>2 bis 4 Handys</em></button>
     </div>
 
@@ -436,7 +436,6 @@ h2,h3{margin:0}
   <div class="solo-hud">
     <button type="button" class="hud-btn" id="solo-exit" aria-label="Zurück zum Menü">✕</button>
     <div class="hud-stat"><small>Strecke</small><b id="solo-dist">0 m</b></div>
-    <div class="hud-stat"><small>Münzen</small><b id="solo-coins">0</b></div>
     <div class="hud-ups emo" id="solo-ups"></div>
   </div>
   <div class="solo-over" id="solo-over">
@@ -492,7 +491,7 @@ h2,h3{margin:0}
 <section id="shop" class="screen menu" hidden aria-labelledby="shop-title">
   <div class="menu-inner">
     <div class="sub-head"><button type="button" class="back" id="shop-back">← Menü</button><h2 class="screen-title" id="shop-title">Kostüme</h2><span class="coins"><span class="coin"></span><span id="coins3">0</span></span></div>
-    <p class="note">Dein Kostüm ist deine Figur im Solo-Abenteuer. In der Party trägt es Spieler Rot. Münzen bekommst du im Solo-Abenteuer und für jedes fertige Spiel.</p>
+    <p class="note">Dein Kostüm ist deine Figur im Solo-Abenteuer. In der Party trägt es Spieler Rot. Münzen bekommst du für jedes fertige Party-Spiel.</p>
     <div class="costumes" id="costumes"></div>
   </div>
 </section>
@@ -1845,13 +1844,11 @@ h2,h3{margin:0}
   const UPS = [
     { id: 'doppel', e: '⏫', name: 'Doppelsprung', text: 'Du kannst in der Luft noch einmal springen.' },
     { id: 'mini', e: '🐜', name: 'Mini-Modus', text: 'Du bist winzig. Viel leichter auszuweichen!' },
-    { id: 'riese', e: '🦣', name: 'Riesen-Modus', text: 'Du bist riesig. Schwerer, aber doppelte Münzen!' },
-    { id: 'magnet', e: '🧲', name: 'Münz-Magnet', text: 'Münzen in der Nähe fliegen zu dir.' },
+    { id: 'riese', e: '🦣', name: 'Riesen-Modus', text: 'Du bist riesig. Viel schwerer, aber sieht cool aus!' },
     { id: 'hund', e: '🐶', name: 'Hund als Begleiter', text: 'Dein Hund läuft mit und rettet dich einmal pro Lauf.' },
     { id: 'mond', e: '🌙', name: 'Mond-Schwerkraft', text: 'Du schwebst viel länger durch die Luft.' },
-    { id: 'turbo', e: '⚡', name: 'Turbo', text: 'Alles ist schneller. Doppelte Münzen!' },
-    { id: 'rueck', e: '🔄', name: 'Rückwärts-Welt', text: 'Die ganze Welt läuft andersherum. Dreifache Münzen!' },
-    { id: 'regen', e: '🌧️', name: 'Münzregen', text: 'Es tauchen viel mehr Münzen auf.' },
+    { id: 'turbo', e: '⚡', name: 'Turbo', text: 'Alles ist schneller. Nur für Profis!' },
+    { id: 'rueck', e: '🔄', name: 'Rückwärts-Welt', text: 'Die ganze Welt läuft andersherum. Total verwirrend!' },
     { id: 'bogen', e: '🌈', name: 'Regenbogen-Spur', text: 'Du ziehst einen Regenbogen hinter dir her. Einfach schön.' }
   ];
   const cv = $('solo-cv'), ctx = cv.getContext('2d');
@@ -1902,7 +1899,7 @@ h2,h3{margin:0}
     }
     $('over-title').textContent = info.record ? 'Neuer Rekord!' : 'Autsch!';
     st.hidden = false;
-    st.innerHTML = `<span>${info.dist} m</span><span><span class="coin sm"></span> +${info.got}</span><span>Rekord ${wallet.best} m</span>`;
+    st.innerHTML = `<span>${info.dist} m</span><span>Rekord ${wallet.best} m</span>`;
     const left = UPS.filter(u => !has(u.id));
     SO.choices = shuffle(left.slice()).slice(0, 3);
     if (SO.choices.length) {
@@ -1957,13 +1954,7 @@ h2,h3{margin:0}
       else { const two = R.t > 15 && Math.random() < 0.35; R.obs.push({ kind: 'cactus', n: two ? 2 : 1, x: W + 40, w: H * (two ? 0.13 : 0.07), h: H * 0.12, y: G }); }
       R.nextObs = (bird ? 1.1 : 0.85) + Math.random() * 0.95;
     }
-    // Münzen
-    R.nextCoin -= dt;
-    if (R.nextCoin <= 0) {
-      const n = 3 + Math.floor(Math.random() * 3), high = Math.random() < 0.5;
-      for (let i = 0; i < n; i++) R.coins.push({ x: W + 40 + i * H * 0.08, y: high ? G - H * 0.24 : G - s * 0.55 });
-      R.nextCoin = (has('regen') ? 0.5 : 1.3) + Math.random() * (has('regen') ? 0.5 : 1.4);
-    }
+    // Im Solo-Abenteuer gibt es keine Münzen (Münzen nur für Party-Spiele)
     const box = { x: px - s * 0.32, y: py - s * 0.88, w: s * 0.64, h: s * 0.8 };
     R.obs.forEach(o => { o.x -= speed * dt; });
     R.obs = R.obs.filter(o => o.x + o.w > -60);
@@ -1994,14 +1985,13 @@ h2,h3{margin:0}
     R.parts.forEach(p => { p.t -= dt; p.y -= H * 0.15 * dt; });
     R.parts = R.parts.filter(p => p.t > 0);
     $('solo-dist').textContent = Math.floor(R.dist) + ' m';
-    $('solo-coins').textContent = R.got;
   }
   function soloDie() {
     const R = SO.run; R.live = false;
     beep(110, 0.4, 'sawtooth', 0.08);
     const dist = Math.floor(R.dist), record = dist > wallet.best;
     if (record) wallet.best = dist;
-    addCoins(R.got); saveWallet();
+    saveWallet();
     soloDraw();
     setTimeout(() => { if (!$('solo').hidden) soloOverlay('dead', { dist, got: R.got, record }); }, 450);
   }

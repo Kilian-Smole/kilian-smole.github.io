@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#15132b">
-<meta name="description" content="29 verrückte Minispiele für 2 bis 4 Leute an einem Handy und ein Solo-Abenteuer.">
+<meta name="description" content="34 verrückte Minispiele für 2 bis 4 Leute an einem Handy und ein Solo-Abenteuer.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -326,6 +326,27 @@ h2,h3{margin:0}
 .beats i.on{background:var(--pc)}
 .beats i.q{border:3px dashed var(--pc);background:transparent}
 
+.only-party.neu{color:var(--ink);background:var(--p3);border-color:var(--p3)}
+.bug{position:absolute;transform:translate(-50%,-50%);line-height:1;pointer-events:none}
+.track{position:relative;width:86%;height:48px;border-bottom:4px dashed rgba(255,255,255,.55);margin-top:8px}
+.track i{position:absolute;bottom:2px;transform:translateX(-50%) scaleX(-1);font-style:normal;font-size:36px;line-height:1;transition:left .08s}
+.track b{position:absolute;right:-14px;bottom:2px;font-size:30px;line-height:1}
+.cards{display:flex;gap:14px;align-items:center;perspective:400px}
+.card{width:clamp(70px,22vmin,120px);aspect-ratio:3/4;border-radius:14px;background:#fff;display:grid;place-items:center;font-size:clamp(34px,11vmin,64px);line-height:1;box-shadow:0 5px 0 rgba(0,0,0,.3)}
+.card.old{opacity:.45;transform:scale(.75) rotate(-8deg)}
+.card.flipin{animation:flipin .18s ease-out}
+@keyframes flipin{from{transform:rotateY(90deg)}}
+.cups{position:relative;width:min(100%,380px);height:clamp(100px,30vmin,160px)}
+.cup{position:absolute;bottom:0;width:31%;height:100%;transform:translateX(-50%);border:0;background:none;padding:0;color:inherit;transition-property:left;transition-timing-function:ease-in-out}
+.cup .hat{position:absolute;left:0;right:0;bottom:0;font-size:clamp(50px,16vmin,90px);line-height:1;transition:transform .25s;z-index:1;pointer-events:none}
+.cup .ball{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);font-size:clamp(24px,8vmin,42px);line-height:1;opacity:0;pointer-events:none}
+.cup.lift .hat{transform:translateY(-75%)}
+.cup.lift .ball{opacity:1}
+.tower{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.blk{position:absolute;border-radius:6px;background:var(--pc);box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.blk.alt{background:color-mix(in srgb,var(--pc) 60%,#fff)}
+.blk.mv{opacity:.9}
+
 .hub{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;min-width:46px;height:46px;padding:0 12px;border-radius:999px;background:var(--bg);color:var(--muted);border:2px solid var(--line);font-weight:800;font-size:1.1rem}
 .arena.n1 ~ .hub{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
 .hub.armed{color:var(--fg);border-color:var(--stop);background:var(--stop)}
@@ -337,7 +358,8 @@ h2,h3{margin:0}
 
 @media (prefers-reduced-motion:reduce){
   .pop,.bump,.cf,h1 span,.intro h3,.count{animation:none}
-  .zone,.start,.balloon,.all summary,.all summary::after,.mode{transition:none}
+  .zone,.start,.balloon,.all summary,.all summary::after,.mode,.cup,.cup .hat,.track i{transition:none}
+  .card.flipin{animation:none}
   .all.anim li{animation:none}
 }
 </style>
@@ -356,7 +378,7 @@ h2,h3{margin:0}
         <button type="button" class="coins" id="coins-btn" aria-label="Münzen und Kostüme"><span class="coin"></span><span id="coins">0</span></button>
       </div>
       <h1>Daumen-<br><span>C</span><span>h</span><span>a</span><span>o</span><span>s</span></h1>
-      <p class="tag">29 verrückte Minispiele für 2 bis 4 Leute an einem Handy und ein Abenteuer für dich allein.</p>
+      <p class="tag">34 verrückte Minispiele für 2 bis 4 Leute an einem Handy und ein Abenteuer für dich allein.</p>
     </header>
 
     <section class="card party" aria-labelledby="party-title">
@@ -1475,6 +1497,203 @@ h2,h3{margin:0}
         };
         later(end, lead + 4 * beat + 1500);
       }
+    },
+    {
+      id: 'muecke', name: 'Mücken-Klatsche', neu: true,
+      rule: 'Klatsch die 🦟 so oft du kannst! Daneben = kurze Pause.',
+      desc: 'Eine Mücke schwirrt wild durch dein Feld. Klatsch sie mit dem Finger. Jeder Treffer zählt, daneben gibt eine kurze Pause. Wer am meisten erwischt, gewinnt.',
+      play(done) {
+        const hits = Array(S.n).fill(0), frozen = Array(S.n).fill(0);
+        const D = dims();
+        const size = D.map(d => Math.max(44, Math.min(d.w, d.h) * 0.16));
+        const M = zones.map(() => ({ x: 0.5, y: 0.55, vx: 0, vy: 0, turn: 0 }));
+        setAll('play', `<div class="holdtime">0 Treffer</div><div class="bug emo">🦟</div>`);
+        zones.forEach((z, p) => { const b = q(p, '.bug'); if (b) b.style.fontSize = size[p] + 'px'; });
+        animate((dt, t) => {
+          zones.forEach((z, p) => {
+            const m = M[p];
+            m.turn -= dt;
+            if (m.turn <= 0) {
+              const a = Math.random() * Math.PI * 2, sp = 0.45 + Math.random() * 0.5 + t * 0.05;
+              m.vx = Math.cos(a) * sp; m.vy = Math.sin(a) * sp; m.turn = 0.2 + Math.random() * 0.5;
+            }
+            m.x += m.vx * dt; m.y += m.vy * dt;
+            if (m.x < 0.1 || m.x > 0.9) { m.vx = -m.vx; m.x = Math.min(0.9, Math.max(0.1, m.x)); }
+            if (m.y < 0.2 || m.y > 0.88) { m.vy = -m.vy; m.y = Math.min(0.88, Math.max(0.2, m.y)); }
+            const b = q(p, '.bug');
+            if (b) { b.style.left = m.x * D[p].w + 'px'; b.style.top = m.y * D[p].h + 'px'; }
+          });
+        });
+        handler = (p, ev) => {
+          if (performance.now() < frozen[p]) return;
+          const { x, y } = localXY(p, ev), m = M[p];
+          if (Math.hypot(x - m.x * D[p].w, y - m.y * D[p].h) < size[p] * 0.85) {
+            hits[p]++; popAt(p, ev); beep(900, 0.05, 'square', 0.03);
+            m.x = 0.15 + Math.random() * 0.7; m.y = 0.25 + Math.random() * 0.6; m.turn = 0;
+            const h = q(p, '.holdtime'); if (h) h.textContent = hits[p] === 1 ? '1 Treffer' : hits[p] + ' Treffer';
+          } else freeze(p, frozen, 500);
+        };
+        runTimer(8000);
+        later(() => done(winnersMax(hits), hits.map(v => v === 1 ? '1 Treffer' : v + ' Treffer'), hits.map(pos)), 8000);
+      }
+    },
+    {
+      id: 'ampel', name: 'Ampel-Rennen', neu: true,
+      rule: 'Bei Grün tippen zum Laufen. Tippst du bei Rot, musst du zurück an den Start!',
+      desc: 'Bei Grün läufst du mit jedem Tipp ein Stück weiter. Wird die Ampel rot, sofort aufhören! Wer bei Rot tippt, muss zurück an den Start. Wer zuerst im Ziel ist, gewinnt.',
+      play(done) {
+        const GOAL = 25, st = Array(S.n).fill(0);
+        let green = false, grace = 0;
+        setAll('red', `<div class="big sig">STOPP!</div><div class="track"><i class="emo">🏃</i><b class="emo">🏁</b></div><p class="sub">Warte auf Grün …</p>`);
+        const runner = (p) => { const r = q(p, '.track i'); if (r) r.style.left = (st[p] / GOAL * 100) + '%'; };
+        zones.forEach((z, p) => runner(p));
+        const sw = () => {
+          green = !green;
+          if (!green) grace = performance.now() + 250;
+          zones.forEach((z, p) => {
+            setState(p, green ? 'green' : 'red');
+            const g = q(p, '.sig'), s = q(p, '.sub');
+            if (g) g.textContent = green ? 'LAUF!' : 'STOPP!';
+            if (s) s.textContent = green ? 'Tippen, tippen, tippen!' : 'Nicht tippen!';
+          });
+          beep(green ? 880 : 300, 0.12, green ? 'sine' : 'square', 0.05);
+          later(sw, green ? 900 + rand() * 1700 : 900 + rand() * 1300);
+        };
+        later(sw, 1200 + rand() * 800);
+        handler = (p, ev) => {
+          if (green) {
+            st[p]++; popAt(p, ev); runner(p);
+            if (st[p] >= GOAL) done([p], st.map((v, i) => i === p ? 'Erster im Ziel!' : `${v} von ${GOAL} Schritten`));
+          } else if (performance.now() > grace && st[p] > 0) {
+            st[p] = 0; runner(p); buzz();
+            const s = q(p, '.sub'); if (s) s.textContent = 'Erwischt! Zurück zum Start.';
+          }
+        };
+        runTimer(15000);
+        later(() => done(winnersMax(st), st.map(v => `${v} von ${GOAL} Schritten`), st.map(pos)), 15000);
+      }
+    },
+    {
+      id: 'schnapp', name: 'Schnapp!', neu: true,
+      rule: 'Ist die neue Karte gleich wie die alte? Dann schnell tippen! Falsch = Pause.',
+      desc: 'Karten werden schnell aufgedeckt. Sobald zwei gleiche hintereinander kommen, tippst du. Wer zuerst schnappt, gewinnt. Falsch getippt gibt 1,5 Sekunden Pause.',
+      play(done) {
+        const SYM = ['🍒', '🍋', '🍇', '🍉', '⭐', '🍀'];
+        const frozen = Array(S.n).fill(0);
+        let prev = -1, cur = rnd(SYM.length), n = 0, match = false, grace = 0;
+        setAll('play', `<div class="cards"><div class="card old emo"></div><div class="card new emo">${SYM[cur]}</div></div><p class="sub">Gleiche Karte? Schnapp!</p>`);
+        const next = () => {
+          if (match) grace = performance.now() + 200;
+          n++; prev = cur;
+          match = n > 2 && rand() < 0.3;
+          if (match) cur = prev; else { do { cur = rnd(SYM.length); } while (cur === prev); }
+          zones.forEach((z, p) => {
+            const o = q(p, '.card.old'), c = q(p, '.card.new');
+            if (o) o.textContent = SYM[prev];
+            if (c) { c.textContent = SYM[cur]; c.classList.remove('flipin'); void c.offsetWidth; c.classList.add('flipin'); }
+          });
+          beep(500, 0.03, 'triangle', 0.03);
+          later(next, Math.max(550, 900 - n * 15));
+        };
+        later(next, 900);
+        handler = (p) => {
+          if (performance.now() < frozen[p]) return;
+          if (match || performance.now() < grace) { done([p], idx().map(i => i === p ? 'Geschnappt!' : 'Zu langsam.')); return; }
+          freeze(p, frozen, 1500);
+        };
+        runTimer(14000);
+        later(() => done([], idx().map(() => 'Keiner hat geschnappt.')), 14000);
+      }
+    },
+    {
+      id: 'huetchen', name: 'Hütchen-Spiel', neu: true,
+      rule: 'Merk dir, unter welchem 🎩 die 🐭 ist. Dann werden sie gemischt. Falsch = raus!',
+      desc: 'Eine Maus versteckt sich unter einem von drei Hüten. Dann werden die Hüte schnell vertauscht. Wer zuerst auf den richtigen Hut tippt, gewinnt. Falsch getippt = raus.',
+      play(done) {
+        const POS = [17, 50, 83], slot = [0, 1, 2], mouse = rnd(3), out = Array(S.n).fill(false);
+        let ready = false;
+        setAll('play', `<div class="cups">${[0, 1, 2].map(i => `<button type="button" tabindex="-1" class="cup" data-c="${i}" style="left:${POS[i]}%"><span class="ball emo">🐭</span><span class="hat emo">🎩</span></button>`).join('')}</div><p class="sub">Wo ist die Maus?</p>`);
+        const cups = (c) => arena.querySelectorAll(`.cup[data-c="${c}"]`);
+        const setSub = (t) => zones.forEach((z, p) => { if (!out[p]) { const s = q(p, '.sub'); if (s) s.textContent = t; } });
+        later(() => cups(mouse).forEach(e => e.classList.add('lift')), 300);
+        later(() => { cups(mouse).forEach(e => e.classList.remove('lift')); setSub('Gut aufpassen …'); }, 1700);
+        let t = 2200;
+        const SW = 7;
+        for (let k = 0; k < SW; k++) {
+          const sp = Math.round(430 - k * 25);
+          let a = rnd(3), b; do { b = rnd(3); } while (b === a);
+          later(() => {
+            const ca = slot.indexOf(a), cb = slot.indexOf(b);
+            slot[ca] = b; slot[cb] = a;
+            [ca, cb].forEach(c => cups(c).forEach(e => { e.style.transitionDuration = sp + 'ms'; e.style.left = POS[slot[c]] + '%'; }));
+            beep(300 + k * 40, 0.04, 'sine', 0.03);
+          }, t);
+          t += sp + 60;
+        }
+        later(() => { ready = true; setSub('Tippe auf den richtigen Hut!'); runTimer(5000); }, t);
+        handler = (p, ev) => {
+          if (!ready || out[p]) return;
+          const c = ev.target.closest('.cup');
+          if (!c) return;
+          const i = +c.dataset.c;
+          if (i === mouse) { c.classList.add('lift'); done([p], idx().map(k => k === p ? 'Maus gefunden!' : out[k] ? 'Falscher Hut.' : 'Zu langsam.')); return; }
+          out[p] = true; c.classList.add('lift'); setState(p, 'out'); buzz();
+          const s = q(p, '.sub'); if (s) s.textContent = 'Leer! Du bist raus.';
+          if (out.every(Boolean)) later(() => done([], idx().map(() => 'Alle lagen falsch.')), 700);
+        };
+        later(() => done([], idx().map(i => out[i] ? 'Falscher Hut.' : 'Zeit um!')), t + 5000);
+      }
+    },
+    {
+      id: 'turm', name: 'Wackel-Turm', neu: true,
+      rule: 'Tippe, um den Block fallen zu lassen. Was übersteht, fällt ab. Baue den höchsten Turm!',
+      desc: 'Ein Block fährt hin und her. Tippe, damit er auf deinen Turm fällt. Was übersteht, wird abgeschnitten, also wird es immer schwerer. Wer den höchsten Turm baut, gewinnt.',
+      play(done) {
+        const D = dims();
+        const T = D.map(d => { const bw = d.w * 0.55; return { blocks: [{ x: (d.w - bw) / 2, w: bw }], cur: { x: 0, w: bw, dir: 1 }, fell: false, bh: Math.max(16, Math.min(30, d.h / 11)) }; });
+        const ht = (p) => T[p].blocks.length - 1;
+        setAll('play', `<div class="holdtime">0 Blöcke</div><div class="tower"></div>`);
+        const vis = (p) => { const t = T[p], max = Math.max(3, Math.floor((D[p].h - 70) / t.bh) - 1); return Math.max(0, t.blocks.length - max); };
+        const draw = (p) => {
+          const t = T[p], el = q(p, '.tower'); if (!el) return;
+          const s = vis(p);
+          el.innerHTML = t.blocks.slice(s).map((b, i) => `<div class="blk${(i + s) % 2 ? ' alt' : ''}" style="left:${b.x}px;width:${b.w}px;height:${t.bh}px;bottom:${(i) * t.bh}px"></div>`).join('') +
+            (t.fell ? '' : `<div class="blk mv${t.blocks.length % 2 ? ' alt' : ''}" style="width:${t.cur.w}px;height:${t.bh}px;bottom:${(t.blocks.length - s) * t.bh}px"></div>`);
+          const h = q(p, '.holdtime'); if (h) h.textContent = (ht(p) === 1 ? '1 Block' : ht(p) + ' Blöcke') + (t.fell ? ' – runtergefallen!' : '');
+        };
+        zones.forEach((z, p) => draw(p));
+        animate((dt) => {
+          zones.forEach((z, p) => {
+            const t = T[p];
+            if (t.fell) return;
+            const sp = D[p].w * (0.5 + 0.07 * ht(p));
+            t.cur.x += t.cur.dir * sp * dt;
+            const maxX = D[p].w - t.cur.w;
+            if (t.cur.x < 0) { t.cur.x = 0; t.cur.dir = 1; }
+            if (t.cur.x > maxX) { t.cur.x = maxX; t.cur.dir = -1; }
+            const m = q(p, '.blk.mv'); if (m) m.style.left = t.cur.x + 'px';
+          });
+        });
+        const end = () => done(winnersMax(T.map((_, p) => ht(p))), T.map((t, p) => (ht(p) === 1 ? '1 Block' : ht(p) + ' Blöcke') + (t.fell ? ', dann runtergefallen.' : ' hoch.')), T.map((_, p) => pos(ht(p))));
+        handler = (p) => {
+          const t = T[p];
+          if (t.fell) return;
+          const top = t.blocks[t.blocks.length - 1], c = t.cur;
+          const l = Math.max(c.x, top.x), r = Math.min(c.x + c.w, top.x + top.w);
+          if (r - l <= 2) {
+            t.fell = true; setState(p, 'out'); buzz(); draw(p);
+            if (T.every(x => x.fell)) later(end, 700);
+            return;
+          }
+          if (Math.abs(c.x - top.x) < 5) { t.blocks.push({ x: top.x, w: top.w }); beep(1100, 0.08, 'sine', 0.05); }
+          else { t.blocks.push({ x: l, w: r - l }); beep(400 + ht(p) * 40, 0.05, 'square', 0.03); }
+          const w = t.blocks[t.blocks.length - 1].w, right = ht(p) % 2 === 1;
+          t.cur = { w, x: right ? D[p].w - w : 0, dir: right ? -1 : 1 };
+          draw(p);
+        };
+        runTimer(20000);
+        later(end, 20000);
+      }
     }
   ];
   GAMES.forEach((g, i) => { g.pc = COLORS[i % 4]; });
@@ -1498,7 +1717,7 @@ h2,h3{margin:0}
     }
     const likeBtn = (g) => `<button type="button" class="likebtn${likes[g.id] ? ' has' : ''}" data-id="${g.id}" aria-pressed="${likes[g.id] ? 'true' : 'false'}" aria-label="${g.name} liken">${likes[g.id] ? '👍 Geliked' : '👍'}</button>`;
     const acts = (g) => `<div class="acts"><button type="button" class="playbtn" data-id="${g.id}" aria-label="${g.name} ausprobieren">▶ Spielen</button>${likeBtn(g)}</div>`;
-    const tag = (g) => g.local ? '<span class="only-party">nur Party</span>' : '';
+    const tag = (g) => (g.neu ? '<span class="only-party neu">NEU</span>' : '') + (g.local ? '<span class="only-party">nur Party</span>' : '');
     $('top-list').innerHTML = top.map((g, i) =>
       `<li><span class="rank" style="--pc:${RANKC[i]}">${i + 1}</span><div><b>${g.name}${tag(g)}</b><p>${g.desc}</p></div>${acts(g)}</li>`).join('');
     $('all-list').innerHTML = GAMES.map((g, i) =>
@@ -1612,13 +1831,13 @@ h2,h3{margin:0}
       const win = S.scores[p] === max;
       setState(p, win ? 'win' : 'lose');
       const title = win ? (champs > 1 ? 'Unentschieden!' : 'Gewonnen!') : `Platz ${rank}`;
-      setBody(p, `<div class="res"><span class="medal emo">${MEDALS[rank - 1] || '🏅'}</span><h3>${title}</h3><p>${S.scores[p]} Punkte</p></div>`);
+      setBody(p, `<div class="res"><span class="medal emo">${MEDALS[rank - 1] || '🏅'}</span><h3>${title}</h3><p>${S.scores[p]} ${S.scores[p] === 1 ? 'Punkt' : 'Punkte'}</p></div>`);
       if (win) confetti(p);
     });
     tune([523, 659, 784, 1047], 0.15);
-    const reward = S.only ? 3 : 10;
+    const reward = S.only ? 1 : 5;
     addCoins(reward);
-    $('reward').innerHTML = `<span class="coin sm"></span> +${reward} Münzen fürs Mitspielen`;
+    $('reward').innerHTML = `<span class="coin sm"></span> +${reward} ${reward === 1 ? 'Münze' : 'Münzen'} fürs Mitspielen`;
     center.hidden = false;
   }
 
@@ -2093,12 +2312,12 @@ h2,h3{margin:0}
       const max = Math.max(...scores), rank = 1 + scores.filter(s => s > score).length;
       const win = score === max, champs = scores.filter(s => s === max).length;
       setState(0, win ? 'win' : 'lose');
-      setBody(0, `<div class="res"><span class="medal emo">${MEDALS[rank - 1] || '🏅'}</span><h3>${win ? (champs > 1 ? 'Unentschieden!' : 'Gewonnen!') : `Platz ${rank}`}</h3><p>${score} Punkte</p>${board}</div>`);
+      setBody(0, `<div class="res"><span class="medal emo">${MEDALS[rank - 1] || '🏅'}</span><h3>${win ? (champs > 1 ? 'Unentschieden!' : 'Gewonnen!') : `Platz ${rank}`}</h3><p>${score} ${score === 1 ? 'Punkt' : 'Punkte'}</p>${board}</div>`);
       if (win) confetti(0);
       tune([523, 659, 784, 1047], 0.15);
       hub.hidden = true;
       let reward = 0;
-      if (ON.paid !== g.ep) { ON.paid = g.ep; reward = 5 + score * 2; addCoins(reward); }
+      if (ON.paid !== g.ep) { ON.paid = g.ep; reward = 2 + score; addCoins(reward); }
       $('reward').innerHTML = reward ? `<span class="coin sm"></span> +${reward} Münzen` : '';
       $('again').hidden = ON.role !== 'host';
       $('tomenu').textContent = 'Zur Lobby';

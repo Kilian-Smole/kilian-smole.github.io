@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#15132b">
-<meta name="description" content="34 verrückte Minispiele für 2 bis 4 Leute an einem Handy und ein Solo-Abenteuer.">
+<meta name="description" content="37 verrückte Minispiele für 2 bis 4 Leute an einem Handy und ein Solo-Abenteuer.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -355,6 +355,23 @@ h2,h3{margin:0}
 .blk.alt{background:color-mix(in srgb,var(--pc) 60%,#fff)}
 .blk.mv{opacity:.9}
 
+.cell.memo.shown{background:color-mix(in srgb,var(--fg) 20%,transparent)}
+.cell.found{background:color-mix(in srgb,var(--pc) 45%,transparent)}
+.sortbar{position:absolute;inset:0;display:flex;pointer-events:none}
+.sortbar span{flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:26px;font-weight:800;font-size:1.05rem;opacity:.75}
+.sortbar span:first-child{border-right:3px dashed color-mix(in srgb,var(--fg) 25%,transparent)}
+.item{font-size:clamp(3rem,16vmin,6rem);position:relative;pointer-events:none}
+.lineal{position:absolute;top:calc(50% - 14px);height:28px;border-radius:8px;background:var(--pc);pointer-events:none}
+.lineal .mk{position:absolute;top:-10px;bottom:-10px;width:5px;margin-left:-2px;background:var(--fg);border-radius:3px}
+.lineal .mitte{position:absolute;left:50%;top:-18px;bottom:-18px;width:5px;margin-left:-2px;background:var(--go);border-radius:3px}
+.plank{position:absolute;left:10%;right:10%;top:60%;height:12px;border-radius:6px;background:var(--pc);pointer-events:none}
+.pball{position:absolute;bottom:100%;font-size:clamp(28px,8vmin,44px);line-height:1;font-style:normal}
+.goal{position:absolute;left:8%;right:8%;top:44px;height:36%;border:5px solid #fff;border-bottom:0;border-radius:8px 8px 0 0;pointer-events:none;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.13) 0 2px,transparent 2px 16px),repeating-linear-gradient(0deg,rgba(255,255,255,.13) 0 2px,transparent 2px 16px)}
+.keeper{position:absolute;bottom:0;transform:translateX(-50%) scale(1.35);transform-origin:50% 100%;font-size:clamp(38px,11vmin,64px);line-height:1;font-style:normal}
+.gball{position:absolute;left:50%;top:160%;transform:translate(-50%,-50%);font-size:clamp(26px,7vmin,40px);line-height:1;font-style:normal;transition:left .2s ease-out,top .2s ease-out}
+.gball.fly{top:45%}
+
 .hub{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;min-width:46px;height:46px;padding:0 12px;border-radius:999px;background:var(--bg);color:var(--muted);border:2px solid var(--line);font-weight:800;font-size:1.1rem}
 .arena.n1 ~ .hub{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
 .hub.armed{color:var(--fg);border-color:var(--stop);background:var(--stop)}
@@ -366,7 +383,7 @@ h2,h3{margin:0}
 
 @media (prefers-reduced-motion:reduce){
   .pop,.bump,.cf,h1 span,.intro h3,.count{animation:none}
-  .zone,.start,.balloon,.all summary,.all summary::after,.mode,.cup,.cup .hat,.track i{transition:none}
+  .zone,.start,.balloon,.all summary,.all summary::after,.mode,.cup,.cup .hat,.track i,.gball{transition:none}
   .pcard.flipin{animation:none}
   .all.anim li{animation:none}
 }
@@ -386,7 +403,7 @@ h2,h3{margin:0}
         <button type="button" class="coins" id="coins-btn" aria-label="Münzen und Kostüme"><span class="coin"></span><span id="coins">0</span></button>
       </div>
       <h1>Daumen-<br><span>C</span><span>h</span><span>a</span><span>o</span><span>s</span></h1>
-      <p class="tag">34 verrückte Minispiele für 2 bis 4 Leute an einem Handy und ein Abenteuer für dich allein.</p>
+      <p class="tag">37 verrückte Minispiele für 2 bis 4 Leute an einem Handy und ein Abenteuer für dich allein.</p>
     </header>
 
     <section class="card party" aria-labelledby="party-title">
@@ -1161,29 +1178,6 @@ h2,h3{margin:0}
       }
     },
     {
-      id: 'schatz', name: 'Schatzkiste',
-      rule: 'Eine von 3 Kisten hat Gold. Wähle eine!',
-      desc: 'Reines Glück: In einer von 3 Kisten liegt Gold. Jeder wählt eine. Alle, die Gold finden, bekommen einen Punkt.',
-      play(done) {
-        const picked = Array(S.n).fill(-1), gold = zones.map(() => Math.floor(Math.random() * 3));
-        setAll('play', `<div class="chests">${[0, 1, 2].map(i => `<button type="button" tabindex="-1" class="chest emo" data-i="${i}">🎁</button>`).join('')}</div><p class="sub">Eine Kiste hat Gold. Wähle!</p>`);
-        runTimer(6000);
-        const end = () => {
-          const found = picked.map((v, i) => v === gold[i]);
-          done(idx().filter(i => found[i]), picked.map((v, i) => v < 0 ? 'Nichts gewählt.' : found[i] ? 'Gold gefunden!' : 'Leider leer.'), found.map(f => f ? 1 : -Infinity));
-        };
-        handler = (p, ev) => {
-          const c = ev.target.closest('.chest');
-          if (!c || picked[p] >= 0) return;
-          picked[p] = +c.dataset.i;
-          zones[p].body.querySelectorAll('.chest').forEach((b, i) => { b.textContent = i === gold[p] ? '💰' : '💨'; b.classList.toggle('sel', i === picked[p]); });
-          beep(picked[p] === gold[p] ? 1200 : 300, 0.12, 'triangle');
-          if (picked.every(v => v >= 0)) later(end, 1000);
-        };
-        later(end, 6000);
-      }
-    },
-    {
       id: 'merken', name: 'Merk-Blitz',
       rule: 'Merk dir 4 Bilder und tippe sie danach in der richtigen Reihenfolge!',
       desc: 'Für 3 Sekunden siehst du 4 Bilder. Danach tippst du sie in der richtigen Reihenfolge an. Ein Fehler und du bist raus.',
@@ -1420,29 +1414,6 @@ h2,h3{margin:0}
       }
     },
     {
-      id: 'wuerfel', name: 'Würfel-Glück',
-      rule: 'Tippe 3-mal zum Würfeln. Die höchste Summe gewinnt!',
-      desc: 'Reines Glück: Jeder würfelt 3-mal. Wer die höchste Summe hat, gewinnt.',
-      play(done) {
-        const F = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
-        const rolls = Array(S.n).fill(0), sum = Array(S.n).fill(0);
-        setAll('play', `<div class="die">🎲</div><p class="sub">Tippe 3-mal zum Würfeln!</p>`);
-        const end = () => done(winnersMax(sum), sum.map(v => `Summe ${v}`), sum.map(pos));
-        handler = (p) => {
-          if (rolls[p] >= 3) return;
-          const v = 1 + Math.floor(Math.random() * 6);
-          rolls[p]++; sum[p] += v;
-          const d = q(p, '.die'), s = q(p, '.sub');
-          if (d) d.textContent = F[v - 1];
-          if (s) s.textContent = `Wurf ${rolls[p]} von 3 · Summe ${sum[p]}`;
-          beep(300 + v * 80, 0.06, 'triangle');
-          if (rolls.every(r => r >= 3)) later(end, 1000);
-        };
-        runTimer(8000);
-        later(end, 8000);
-      }
-    },
-    {
       id: 'kreis', name: 'Perfekter Kreis',
       rule: 'Mal mit dem Finger einen möglichst runden Kreis!',
       desc: 'Mal mit einem Finger einen Kreis in dein Feld. Das Spiel misst, wie rund er ist. Der rundeste Kreis gewinnt.',
@@ -1519,7 +1490,7 @@ h2,h3{margin:0}
       }
     },
     {
-      id: 'muecke', name: 'Mücken-Klatsche', neu: true,
+      id: 'muecke', name: 'Mücken-Klatsche',
       rule: 'Klatsch die 🦟 so oft du kannst! Daneben = kurze Pause.',
       desc: 'Eine Mücke schwirrt wild durch dein Feld. Klatsch sie mit dem Finger. Jeder Treffer zählt, daneben gibt eine kurze Pause. Wer am meisten erwischt, gewinnt.',
       play(done) {
@@ -1558,7 +1529,7 @@ h2,h3{margin:0}
       }
     },
     {
-      id: 'ampel', name: 'Ampel-Rennen', neu: true,
+      id: 'ampel', name: 'Ampel-Rennen',
       rule: 'Bei Grün tippen zum Laufen. Tippst du bei Rot, musst du zurück an den Start!',
       desc: 'Bei Grün läufst du mit jedem Tipp ein Stück weiter. Wird die Ampel rot, sofort aufhören! Wer bei Rot tippt, muss zurück an den Start. Wer zuerst im Ziel ist, gewinnt.',
       play(done) {
@@ -1594,7 +1565,7 @@ h2,h3{margin:0}
       }
     },
     {
-      id: 'schnapp', name: 'Schnapp!', neu: true,
+      id: 'schnapp', name: 'Schnapp!',
       rule: 'Ist die neue Karte gleich wie die alte? Dann schnell tippen! Falsch = Pause.',
       desc: 'Karten werden schnell aufgedeckt. Sobald zwei gleiche hintereinander kommen, tippst du. Wer zuerst schnappt, gewinnt. Falsch getippt gibt 1,5 Sekunden Pause.',
       play(done) {
@@ -1626,7 +1597,7 @@ h2,h3{margin:0}
       }
     },
     {
-      id: 'huetchen', name: 'Hütchen-Spiel', neu: true,
+      id: 'huetchen', name: 'Hütchen-Spiel',
       rule: 'Merk dir, unter welchem 🎩 die 🐭 ist. Dann werden sie gemischt. Falsch = raus!',
       desc: 'Eine Maus versteckt sich unter einem von drei Hüten. Dann werden die Hüte schnell vertauscht. Wer zuerst auf den richtigen Hut tippt, gewinnt. Falsch getippt = raus.',
       play(done) {
@@ -1665,7 +1636,7 @@ h2,h3{margin:0}
       }
     },
     {
-      id: 'turm', name: 'Wackel-Turm', neu: true,
+      id: 'turm', name: 'Wackel-Turm',
       rule: 'Tippe, um den Block fallen zu lassen. Was übersteht, fällt ab. Baue den höchsten Turm!',
       desc: 'Ein Block fährt hin und her. Tippe, damit er auf deinen Turm fällt. Was übersteht, wird abgeschnitten, also wird es immer schwerer. Wer den höchsten Turm baut, gewinnt.',
       play(done) {
@@ -1710,6 +1681,193 @@ h2,h3{margin:0}
           const w = t.blocks[t.blocks.length - 1].w, right = ht(p) % 2 === 1;
           t.cur = { w, x: right ? D[p].w - w : 0, dir: right ? -1 : 1 };
           draw(p);
+        };
+        runTimer(20000);
+        later(end, 20000);
+      }
+    },
+    {
+      id: 'paare', name: 'Paare finden', neu: true,
+      rule: 'Dreh immer 2 Karten um und finde alle 6 Paare!',
+      desc: 'Unter 12 Karten verstecken sich 6 Paare. Dreh immer zwei um. Passen sie, bleiben sie offen. Wer zuerst alle Paare findet, gewinnt.',
+      play(done) {
+        const SYM = shuffle(['🐙', '🍕', '🚀', '🎸', '🌵', '🦄', '🍩', '⚽', '🐢', '🎈']).slice(0, 6);
+        const deck = shuffle(SYM.concat(SYM));
+        const open = zones.map(() => []), found = Array(S.n).fill(0), busy = Array(S.n).fill(false);
+        zones.forEach((z, p) => { setState(p, 'play'); makeGrid(p, Array(12).fill('❔'), 'memo'); });
+        runTimer(30000);
+        handler = (p, ev) => {
+          const c = ev.target.closest('.cell');
+          if (!c || busy[p] || c.classList.contains('found') || c.classList.contains('shown')) return;
+          const i = +c.dataset.i;
+          c.textContent = deck[i]; c.classList.add('shown');
+          open[p].push(c);
+          beep(600, 0.04, 'sine', 0.03);
+          if (open[p].length < 2) return;
+          const [a, b] = open[p];
+          open[p] = [];
+          if (deck[+a.dataset.i] === deck[+b.dataset.i]) {
+            a.classList.add('found'); b.classList.add('found');
+            found[p]++; beep(1000, 0.08, 'triangle', 0.05);
+            if (found[p] >= 6) done([p], found.map((v, k) => k === p ? 'Alle 6 Paare!' : `${v} von 6 Paaren`));
+          } else {
+            busy[p] = true;
+            later(() => { [a, b].forEach(x => { x.textContent = '❔'; x.classList.remove('shown'); }); busy[p] = false; }, 650);
+          }
+        };
+        later(() => done(winnersMax(found), found.map(v => `${v} von 6 Paaren`), found.map(pos)), 30000);
+      }
+    },
+    {
+      id: 'sortieren', name: 'Sortier-Blitz', neu: true,
+      rule: 'Obst → links tippen. Tiere → rechts tippen. Falsch = Minuspunkt!',
+      desc: 'In der Mitte erscheint Obst oder ein Tier. Obst tippst du links, Tiere rechts. Jedes richtige gibt einen Punkt, falsch einen Minuspunkt. Wer am meisten sortiert, gewinnt.',
+      play(done) {
+        const OBST = ['🍎', '🍌', '🍇', '🍓', '🍐', '🍒', '🍉', '🍍', '🍋', '🥝'];
+        const TIER = ['🐶', '🐱', '🐭', '🐰', '🦊', '🐻', '🐼', '🐸', '🐷', '🐵'];
+        const seq = Array.from({ length: 80 }, () => rand() < 0.5 ? [0, OBST[rnd(OBST.length)]] : [1, TIER[rnd(TIER.length)]]);
+        const at = Array(S.n).fill(0), pts = Array(S.n).fill(0), frozen = Array(S.n).fill(0);
+        const html = `<div class="sortbar"><span>⬅ Obst</span><span>Tier ➡</span></div><div class="big emo item"></div><p class="sub sc">0 Punkte</p>`;
+        setAll('play', html);
+        const showI = (p) => { const e = q(p, '.item'); if (e) { e.textContent = seq[at[p] % seq.length][1]; e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); } const s = q(p, '.sc'); if (s) s.textContent = pts[p] === 1 ? '1 Punkt' : pts[p] + ' Punkte'; };
+        zones.forEach((z, p) => showI(p));
+        runTimer(12000);
+        handler = (p, ev) => {
+          if (performance.now() < frozen[p]) return;
+          const { x, w } = localXY(p, ev);
+          const side = x < w / 2 ? 0 : 1;
+          if (side === seq[at[p] % seq.length][0]) { pts[p]++; beep(700 + (pts[p] % 6) * 60, 0.04, 'sine', 0.03); }
+          else { pts[p] = Math.max(0, pts[p] - 1); freeze(p, frozen, 600); }
+          at[p]++; showI(p);
+        };
+        later(() => done(winnersMax(pts), pts.map(v => v === 1 ? '1 Punkt' : v + ' Punkte'), pts.map(pos)), 12000);
+      }
+    },
+    {
+      id: 'mitte', name: 'Mitte treffen', neu: true,
+      rule: 'Tippe genau in die Mitte vom Balken. 3 Runden!',
+      desc: 'Ein Balken erscheint, mal lang, mal kurz, mal links, mal rechts. Tippe genau auf seine Mitte. Nach 3 Runden gewinnt, wer insgesamt am genauesten war.',
+      play(done) {
+        const ROUNDS = 3, err = Array(S.n).fill(0);
+        const bars = Array.from({ length: ROUNDS }, () => { const w = 0.3 + rand() * 0.45; return { l: 0.05 + rand() * (0.9 - w), w }; });
+        let r = -1, tapped = Array(S.n).fill(false), open = false;
+        const D = dims();
+        const next = () => {
+          r++;
+          if (r >= ROUNDS) {
+            done(winnersMin(err), err.map(e => `${comma(e / ROUNDS, 1)} % daneben (im Schnitt)`), err.map(e => -e));
+            return;
+          }
+          tapped = Array(S.n).fill(false); open = true;
+          const b = bars[r];
+          zones.forEach((z, p) => {
+            setState(p, 'play');
+            setBody(p, `<div class="holdtime">Runde ${r + 1} von ${ROUNDS}</div><div class="lineal" style="left:${b.l * 100}%;width:${b.w * 100}%"></div><p class="sub" style="margin-top:90px">Tippe auf die Mitte!</p>`);
+          });
+          runTimer(4000);
+          later(() => { if (open) reveal(); }, 4000);
+        };
+        const reveal = () => {
+          open = false;
+          zones.forEach((z, p) => {
+            if (!tapped[p]) err[p] += 50;
+            const l = q(p, '.lineal'); if (l) l.insertAdjacentHTML('beforeend', '<i class="mitte"></i>');
+          });
+          later(next, 1100);
+        };
+        handler = (p, ev) => {
+          if (!open || tapped[p]) return;
+          tapped[p] = true;
+          const { x } = localXY(p, ev), b = bars[r];
+          const fx = x / D[p].w, center = b.l + b.w / 2;
+          const e = Math.min(50, Math.abs(fx - center) / b.w * 100);
+          err[p] += e;
+          const l = q(p, '.lineal');
+          if (l) l.insertAdjacentHTML('beforeend', `<i class="mk" style="left:${((fx - b.l) / b.w) * 100}%"></i>`);
+          const s = q(p, '.sub'); if (s) s.textContent = `${comma(e, 1)} % daneben`;
+          beep(e < 3 ? 1200 : 600, 0.06, 'sine', 0.04);
+          if (tapped.every(Boolean)) { hideTimer(); reveal(); }
+        };
+        next();
+      }
+    },
+    {
+      id: 'balance', name: 'Balance-Akt', neu: true,
+      rule: 'Tippe links oder rechts, um die Wippe zu kippen. Lass den Ball nicht runterfallen!',
+      desc: 'Ein Ball liegt auf einer Wippe und rollt los. Tippst du links, kippt die Wippe nach links, rechts nach rechts. Halte den Ball so lange wie möglich oben.',
+      play(done) {
+        const T = 14;
+        const st = zones.map(() => ({ a: (rand() < 0.5 ? -1 : 1) * 0.06, b: 0, v: 0, alive: true, time: 0 }));
+        setAll('play', `<div class="holdtime">0,0 s</div><div class="plank"><i class="pball emo">⚽</i></div>`);
+        const end = () => done(winnersMax(st.map(s => s.time)), st.map(s => s.alive ? `${comma(s.time, 1)} s – nicht runtergefallen!` : `${comma(s.time, 1)} s gehalten`), st.map(s => pos(s.time)));
+        animate((dt, t) => {
+          const k = 2.4 + t * 0.12;
+          st.forEach((s, p) => {
+            if (!s.alive) return;
+            s.v += Math.sin(s.a) * k * dt * 2;
+            s.v *= 1 - 0.25 * dt;
+            s.b += s.v * dt;
+            s.time = Math.min(T, s.time + dt);
+            const pl = q(p, '.plank'), bl = q(p, '.pball'), h = q(p, '.holdtime');
+            if (pl) pl.style.transform = `rotate(${s.a}rad)`;
+            if (bl) { bl.style.left = (50 + s.b * 50) + '%'; bl.style.transform = `translateX(-50%) rotate(${s.b * 300}deg)`; }
+            if (h) h.textContent = comma(s.time, 1) + ' s';
+            if (Math.abs(s.b) > 1) {
+              s.alive = false; setState(p, 'out'); buzz();
+              const hh = q(p, '.holdtime'); if (hh) hh.textContent = `${comma(s.time, 1)} s – runtergefallen!`;
+              if (st.every(x => !x.alive)) later(end, 700);
+            }
+          });
+        });
+        handler = (p, ev) => {
+          const s = st[p];
+          if (!s.alive) return;
+          const { x, w } = localXY(p, ev);
+          s.a = Math.max(-0.35, Math.min(0.35, s.a + (x < w / 2 ? -0.09 : 0.09)));
+          popAt(p, ev);
+        };
+        runTimer(T * 1000);
+        later(end, T * 1000);
+      }
+    },
+    {
+      id: 'elfmeter', name: 'Elfmeter', neu: true,
+      rule: 'Tippe ins Tor, wo du hinschießen willst. Der Torwart bewegt sich! 5 Schüsse.',
+      desc: 'Der Torwart läuft im Tor hin und her. Tippe auf die Stelle im Tor, wo du hinschießen willst. Ist er nicht dort, ist es ein Tor. Wer mit 5 Schüssen die meisten Tore schießt, gewinnt.',
+      play(done) {
+        const SHOTS = 5, goals = Array(S.n).fill(0), shots = Array(S.n).fill(0), wait = Array(S.n).fill(false);
+        const w1 = 1.6 + rand() * 0.8, w2 = 0.7 + rand() * 0.6, ph = rand() * 6;
+        let kx = 0.5;
+        const keeperAt = (t) => 0.5 + 0.28 * Math.sin(t * w1 + ph) + 0.12 * Math.sin(t * w2 * 2.3);
+        setAll('play', `<div class="holdtime">0 Tore · 5 Schüsse</div><div class="goal"><i class="keeper emo">🧤</i><i class="gball emo">⚽</i></div><p class="sub gsub" style="position:absolute;bottom:26px;left:0;right:0;margin:auto">Tippe ins Tor!</p>`);
+        const info = (p) => { const h = q(p, '.holdtime'); if (h) h.textContent = `${goals[p]} ${goals[p] === 1 ? 'Tor' : 'Tore'} · ${SHOTS - shots[p]} ${SHOTS - shots[p] === 1 ? 'Schuss' : 'Schüsse'}`; };
+        const end = () => done(winnersMax(goals), goals.map(v => v === 1 ? '1 Tor' : v + ' Tore'), goals.map(pos));
+        animate((dt, t) => {
+          kx = keeperAt(t);
+          zones.forEach((z, p) => { const k = q(p, '.keeper'); if (k) k.style.left = kx * 100 + '%'; });
+        });
+        handler = (p, ev) => {
+          if (wait[p] || shots[p] >= SHOTS) return;
+          const g = q(p, '.goal'); if (!g) return;
+          const gr = g.getBoundingClientRect(), zr = zones[p].body.getBoundingClientRect();
+          const { x } = localXY(p, ev);
+          const gl = gr.left - zr.left, fx = Math.max(0.04, Math.min(0.96, (x - gl) / gr.width));
+          shots[p]++; wait[p] = true;
+          const ball = q(p, '.gball');
+          if (ball) { ball.classList.add('fly'); ball.style.left = fx * 100 + '%'; }
+          beep(300, 0.06, 'square', 0.04);
+          later(() => {
+            const hit = Math.abs(fx - kx) > 0.17;
+            if (hit) { goals[p]++; tune([660, 990]); } else buzz();
+            const s = q(p, '.gsub'); if (s) s.textContent = hit ? 'TOR!' : 'Gehalten!';
+            info(p);
+            later(() => {
+              wait[p] = false;
+              if (ball) { ball.classList.remove('fly'); ball.style.left = '50%'; }
+              const s2 = q(p, '.gsub'); if (s2) s2.textContent = shots[p] >= SHOTS ? 'Fertig! Warte auf die anderen.' : 'Tippe ins Tor!';
+              if (shots.every(v => v >= SHOTS)) later(end, 400);
+            }, 650);
+          }, 220);
         };
         runTimer(20000);
         later(end, 20000);

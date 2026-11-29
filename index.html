@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#15132b">
-<meta name="description" content="37 verrückte Minispiele für 2 bis 4 Leute an einem Handy und ein Solo-Abenteuer.">
+<meta name="description" content="42 verrückte Minispiele für 2 bis 4 Leute an einem Handy und ein Solo-Abenteuer.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -372,6 +372,23 @@ h2,h3{margin:0}
 .gball{position:absolute;left:50%;top:160%;transform:translate(-50%,-50%);font-size:clamp(26px,7vmin,40px);line-height:1;font-style:normal;transition:left .2s ease-out,top .2s ease-out}
 .gball.fly{top:45%}
 
+.fall{position:absolute;inset:40px 0 0 0;pointer-events:none}
+.obst{position:absolute;transform:translate(-50%,-50%);font-size:clamp(28px,8vmin,44px);line-height:1;font-style:normal}
+.korb{position:absolute;bottom:22px;transform:translateX(-50%);font-size:clamp(40px,11vmin,60px);line-height:1;font-style:normal;pointer-events:none}
+.kurve{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.seilbox{position:relative;width:min(80%,260px);height:clamp(140px,40vmin,220px);pointer-events:none}
+.seil{position:absolute;left:0;right:0;height:6px;margin-top:-3px;border-radius:3px;background:var(--pc)}
+.springer{position:absolute;left:50%;bottom:4%;font-size:clamp(40px,12vmin,64px);line-height:1;font-style:normal;transform:translate(-50%,0);z-index:1}
+.schatten{margin-top:30px;width:clamp(76px,22vmin,110px);aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.88);display:grid;place-items:center;font-size:clamp(44px,13vmin,70px);line-height:1;flex:none}
+.schatten span{filter:brightness(0)}
+.hoop{position:absolute;top:64px;width:22%;height:18px;transform:translateX(-50%);border:5px solid #ff8a1f;border-radius:50%;pointer-events:none}
+.hoop::after{content:"";position:absolute;left:10%;right:10%;top:100%;height:24px;clip-path:polygon(0 0,100% 0,80% 100%,20% 100%);
+  background:repeating-linear-gradient(60deg,rgba(255,255,255,.55) 0 2px,transparent 2px 8px),repeating-linear-gradient(-60deg,rgba(255,255,255,.55) 0 2px,transparent 2px 8px)}
+.hoop.swish{animation:swish .3s ease-out}
+@keyframes swish{50%{transform:translateX(-50%) scale(1.25)}}
+.kball{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);font-size:clamp(34px,9vmin,50px);line-height:1;font-style:normal;transition:bottom .45s cubic-bezier(.3,.7,.5,1),transform .45s}
+.kball.fly{bottom:calc(100% - 100px);transform:translateX(-50%) scale(.6)}
+
 .hub{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;min-width:46px;height:46px;padding:0 12px;border-radius:999px;background:var(--bg);color:var(--muted);border:2px solid var(--line);font-weight:800;font-size:1.1rem}
 .arena.n1 ~ .hub{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
 .hub.armed{color:var(--fg);border-color:var(--stop);background:var(--stop)}
@@ -383,7 +400,8 @@ h2,h3{margin:0}
 
 @media (prefers-reduced-motion:reduce){
   .pop,.bump,.cf,h1 span,.intro h3,.count{animation:none}
-  .zone,.start,.balloon,.all summary,.all summary::after,.mode,.cup,.cup .hat,.track i,.gball{transition:none}
+  .zone,.start,.balloon,.all summary,.all summary::after,.mode,.cup,.cup .hat,.track i,.gball,.kball{transition:none}
+  .hoop.swish{animation:none}
   .pcard.flipin{animation:none}
   .all.anim li{animation:none}
 }
@@ -403,7 +421,7 @@ h2,h3{margin:0}
         <button type="button" class="coins" id="coins-btn" aria-label="Münzen und Kostüme"><span class="coin"></span><span id="coins">0</span></button>
       </div>
       <h1>Daumen-<br><span>C</span><span>h</span><span>a</span><span>o</span><span>s</span></h1>
-      <p class="tag">37 verrückte Minispiele für 2 bis 4 Leute an einem Handy und ein Abenteuer für dich allein.</p>
+      <p class="tag">42 verrückte Minispiele für 2 bis 4 Leute an einem Handy und ein Abenteuer für dich allein.</p>
     </header>
 
     <section class="card party" aria-labelledby="party-title">
@@ -1687,7 +1705,7 @@ h2,h3{margin:0}
       }
     },
     {
-      id: 'paare', name: 'Paare finden', neu: true,
+      id: 'paare', name: 'Paare finden',
       rule: 'Dreh immer 2 Karten um und finde alle 6 Paare!',
       desc: 'Unter 12 Karten verstecken sich 6 Paare. Dreh immer zwei um. Passen sie, bleiben sie offen. Wer zuerst alle Paare findet, gewinnt.',
       play(done) {
@@ -1719,7 +1737,7 @@ h2,h3{margin:0}
       }
     },
     {
-      id: 'sortieren', name: 'Sortier-Blitz', neu: true,
+      id: 'sortieren', name: 'Sortier-Blitz',
       rule: 'Obst → links tippen. Tiere → rechts tippen. Falsch = Minuspunkt!',
       desc: 'In der Mitte erscheint Obst oder ein Tier. Obst tippst du links, Tiere rechts. Jedes richtige gibt einen Punkt, falsch einen Minuspunkt. Wer am meisten sortiert, gewinnt.',
       play(done) {
@@ -1744,7 +1762,7 @@ h2,h3{margin:0}
       }
     },
     {
-      id: 'mitte', name: 'Mitte treffen', neu: true,
+      id: 'mitte', name: 'Mitte treffen',
       rule: 'Tippe genau in die Mitte vom Balken. 3 Runden!',
       desc: 'Ein Balken erscheint, mal lang, mal kurz, mal links, mal rechts. Tippe genau auf seine Mitte. Nach 3 Runden gewinnt, wer insgesamt am genauesten war.',
       play(done) {
@@ -1792,7 +1810,7 @@ h2,h3{margin:0}
       }
     },
     {
-      id: 'balance', name: 'Balance-Akt', neu: true,
+      id: 'balance', name: 'Balance-Akt',
       rule: 'Tippe links oder rechts, um die Wippe zu kippen. Lass den Ball nicht runterfallen!',
       desc: 'Ein Ball liegt auf einer Wippe und rollt los. Tippst du links, kippt die Wippe nach links, rechts nach rechts. Halte den Ball so lange wie möglich oben.',
       play(done) {
@@ -1831,7 +1849,7 @@ h2,h3{margin:0}
       }
     },
     {
-      id: 'elfmeter', name: 'Elfmeter', neu: true,
+      id: 'elfmeter', name: 'Elfmeter',
       rule: 'Tippe ins Tor, wo du hinschießen willst. Der Torwart bewegt sich! 5 Schüsse.',
       desc: 'Der Torwart läuft im Tor hin und her. Tippe auf die Stelle im Tor, wo du hinschießen willst. Ist er nicht dort, ist es ein Tor. Wer mit 5 Schüssen die meisten Tore schießt, gewinnt.',
       play(done) {
@@ -1871,6 +1889,200 @@ h2,h3{margin:0}
         };
         runTimer(20000);
         later(end, 20000);
+      }
+    },
+    {
+      id: 'fangen', name: 'Obst-Fänger', neu: true,
+      rule: 'Zieh den Korb mit dem Finger hin und her. Fang Obst, aber keine Bomben!',
+      desc: 'Von oben fällt Obst, manchmal auch eine Bombe. Zieh deinen Korb mit dem Finger darunter. Obst gibt einen Punkt, eine Bombe kostet zwei. Wer am meisten fängt, gewinnt.',
+      play(done) {
+        const OB = ['🍎', '🍌', '🍇', '🍓', '🍐', '🍒', '🍉', '🍊'];
+        const T = 15, items = [];
+        let tt = 0.6;
+        while (tt < T - 1.6) { const bomb = rand() < 0.25; items.push({ t: tt, x: 0.1 + rand() * 0.8, b: bomb, e: bomb ? '💣' : OB[rnd(OB.length)] }); tt += 0.45 + rand() * 0.35; }
+        const pts = Array(S.n).fill(0), bx = Array(S.n).fill(0.5);
+        const gone = zones.map(() => new Set()), els = zones.map(() => ({}));
+        setAll('play', `<div class="holdtime">0 Punkte</div><div class="fall"></div><i class="korb emo">🧺</i>`);
+        const setX = (p, ev) => { const { x, w } = localXY(p, ev); bx[p] = Math.max(0.08, Math.min(0.92, x / w)); };
+        handler = setX;
+        moveH = (p, ev) => { if (ev.buttons) setX(p, ev); };
+        animate((dt, t) => {
+          const fall = Math.max(1.3, 2.2 - t * 0.06);
+          zones.forEach((z, p) => {
+            const box = q(p, '.fall'); if (!box) return;
+            const k = q(p, '.korb'); if (k) k.style.left = bx[p] * 100 + '%';
+            items.forEach((it, i) => {
+              if (gone[p].has(i)) return;
+              const y = (t - it.t) / fall;
+              if (y < 0) return;
+              let el = els[p][i];
+              if (y > 1.05) { if (el) el.remove(); gone[p].add(i); return; }
+              if (!el) { el = document.createElement('i'); el.className = 'obst emo'; el.textContent = it.e; el.style.left = it.x * 100 + '%'; box.appendChild(el); els[p][i] = el; }
+              el.style.top = y * 100 + '%';
+              if (y > 0.8 && y < 0.95 && Math.abs(it.x - bx[p]) < 0.12) {
+                gone[p].add(i); el.remove();
+                if (it.b) { pts[p] = Math.max(0, pts[p] - 2); buzz(); }
+                else { pts[p]++; beep(800 + (pts[p] % 5) * 80, 0.05, 'sine', 0.04); }
+                const h = q(p, '.holdtime'); if (h) h.textContent = pts[p] === 1 ? '1 Punkt' : pts[p] + ' Punkte';
+              }
+            });
+          });
+        });
+        runTimer(T * 1000);
+        later(() => done(winnersMax(pts), pts.map(v => v === 1 ? '1 Punkt' : v + ' Punkte'), pts.map(pos)), T * 1000);
+      }
+    },
+    {
+      id: 'kurve', name: 'Kurven-Fahrt', neu: true,
+      rule: 'Lenk dein Auto mit dem Finger nach links und rechts. Bleib auf der Straße!',
+      desc: 'Eine kurvige Straße rast auf dich zu. Halte den Finger auf dein Feld und lenk dein Auto nach links und rechts. Wer am längsten auf der Straße bleibt, gewinnt.',
+      play(done) {
+        const T = 15, ph = rand() * 6, a1 = 1.1 + rand() * 0.4, a2 = 2.6 + rand() * 0.6, VIEW = 1.6, CAR = 0.82;
+        const D = dims(), dpr = Math.min(2, window.devicePixelRatio || 1);
+        const st = zones.map(() => ({ x: 0.5, alive: true, time: 0 }));
+        setAll('play', `<canvas class="kurve"></canvas><div class="holdtime">0,0 s</div>`);
+        const cvs = zones.map((z, p) => { const c = q(p, '.kurve'); c.width = Math.round(D[p].w * dpr); c.height = Math.round(D[p].h * dpr); return c; });
+        const col = zones.map(z => getComputedStyle(z.el).getPropertyValue('--pc').trim() || '#ffffff');
+        const setX = (p, ev) => { const { x, w } = localXY(p, ev); st[p].x = Math.max(0, Math.min(1, x / w)); };
+        handler = setX;
+        moveH = (p, ev) => { if (ev.buttons) setX(p, ev); };
+        let dist = 0;
+        const end = () => done(winnersMax(st.map(s => s.time)), st.map(s => s.alive ? `${comma(s.time, 1)} s – ohne Unfall!` : `${comma(s.time, 1)} s gefahren`), st.map(s => pos(s.time)));
+        animate((dt, t) => {
+          const amp = Math.min(1, t / 2.5);
+          const road = (s) => 0.5 + amp * (0.24 * Math.sin(s * a1 + ph) + 0.1 * Math.sin(s * a2));
+          dist += (0.55 + t * 0.05) * dt;
+          const hw = Math.max(0.1, 0.17 - t * 0.004);
+          zones.forEach((z, p) => {
+            const s = st[p], c = cvs[p], g = c.getContext('2d'), W = D[p].w, H = D[p].h;
+            g.setTransform(dpr, 0, 0, dpr, 0, 0);
+            g.clearRect(0, 0, W, H);
+            const N = 32;
+            g.fillStyle = 'rgba(255,255,255,.16)';
+            g.beginPath();
+            for (let i = 0; i <= N; i++) { const y = i / N; g.lineTo((road(dist + (1 - y) * VIEW) - hw) * W, y * H); }
+            for (let i = N; i >= 0; i--) { const y = i / N; g.lineTo((road(dist + (1 - y) * VIEW) + hw) * W, y * H); }
+            g.closePath(); g.fill();
+            g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 3; g.setLineDash([12, 16]);
+            g.lineDashOffset = -((dist / VIEW * H) % 28);
+            g.beginPath();
+            for (let i = 0; i <= N; i++) { const y = i / N; g.lineTo(road(dist + (1 - y) * VIEW) * W, y * H); }
+            g.stroke(); g.setLineDash([]);
+            if (s.alive) {
+              s.time = Math.min(T, s.time + dt);
+              if (Math.abs(s.x - road(dist + (1 - CAR) * VIEW)) > hw) {
+                s.alive = false; setState(p, 'out'); buzz();
+                if (st.every(x => !x.alive)) later(end, 700);
+              }
+            }
+            const cw = Math.max(18, Math.min(34, W * 0.09)), chh = cw * 1.6, cx = s.x * W, cy = CAR * H;
+            g.fillStyle = s.alive ? col[p] : '#777';
+            g.beginPath();
+            if (g.roundRect) g.roundRect(cx - cw / 2, cy - chh / 2, cw, chh, 7); else g.rect(cx - cw / 2, cy - chh / 2, cw, chh);
+            g.fill();
+            g.fillStyle = 'rgba(0,0,0,.45)';
+            g.fillRect(cx - cw * 0.32, cy - chh * 0.28, cw * 0.64, chh * 0.2);
+            const h = q(p, '.holdtime'); if (h) h.textContent = comma(s.time, 1) + ' s' + (s.alive ? '' : ' – Unfall!');
+          });
+        });
+        runTimer(T * 1000);
+        later(end, T * 1000);
+      }
+    },
+    {
+      id: 'seil', name: 'Seilspringen', neu: true,
+      rule: 'Tippe zum Springen, wenn das Seil bei deinen Füßen ist. Es wird immer schneller!',
+      desc: 'Ein Seil schwingt im Kreis. Tippe genau dann, wenn es bei deinen Füßen ankommt, damit du drüber springst. Es wird immer schneller. Wer am meisten Sprünge schafft, gewinnt.',
+      play(done) {
+        const T = 18, JUMP = 0.42;
+        const st = zones.map(() => ({ j: -1, n: 0, alive: true }));
+        setAll('play', `<div class="holdtime">0 Sprünge</div><div class="seilbox"><i class="seil"></i><i class="springer emo">🧍</i></div>`);
+        let ph = -1, last = -1, now = 0;
+        const note = (s) => (s.n === 1 ? '1 Sprung' : s.n + ' Sprünge');
+        const end = () => done(winnersMax(st.map(s => s.n)), st.map(s => note(s) + (s.alive ? ' – nie hängen geblieben!' : '')), st.map(s => pos(s.n)));
+        animate((dt, t) => {
+          now = t;
+          ph += dt / Math.max(0.55, 1.15 - t * 0.035);
+          const k = Math.floor(ph), cross = k > last;
+          if (cross) last = k;
+          const yr = 0.5 + 0.42 * Math.cos(2 * Math.PI * ph), front = Math.sin(2 * Math.PI * ph) > 0;
+          zones.forEach((z, p) => {
+            const s = st[p];
+            let air = 0;
+            if (s.j >= 0) { const a = t - s.j; if (a >= JUMP) s.j = -1; else air = Math.sin(Math.PI * a / JUMP); }
+            if (cross && k >= 0 && s.alive) {
+              if (air > 0.25) { s.n++; beep(500 + (s.n % 8) * 50, 0.04, 'sine', 0.03); }
+              else { s.alive = false; setState(p, 'out'); buzz(); if (st.every(x => !x.alive)) later(end, 700); }
+              const h = q(p, '.holdtime'); if (h) h.textContent = note(s) + (s.alive ? '' : ' – hängen geblieben!');
+            }
+            const r = q(p, '.seil'), f = q(p, '.springer');
+            if (r) { r.style.top = yr * 100 + '%'; r.style.zIndex = front ? 2 : 0; r.style.opacity = front ? 1 : 0.4; }
+            if (f) f.style.transform = `translate(-50%, ${-air * 110}%)`;
+          });
+        });
+        handler = (p) => { const s = st[p]; if (s.alive && s.j < 0) s.j = now; };
+        runTimer(T * 1000);
+        later(end, T * 1000);
+      }
+    },
+    {
+      id: 'schatten', name: 'Schatten-Rätsel', neu: true,
+      rule: 'Oben siehst du einen Schatten. Tippe das passende Tier an! 5 Stück.',
+      desc: 'Oben erscheint ein schwarzer Schatten. Finde darunter das Tier, das genau dazu passt. Wer zuerst 5 Schatten richtig erkennt, gewinnt. Falsch = 1 Sekunde Pause.',
+      play(done) {
+        const POOL = ['🐶', '🐱', '🐰', '🦊', '🐻', '🐼', '🐸', '🐵', '🦁', '🐯', '🐷', '🐮', '🐔', '🐧', '🦉', '🐢', '🐙', '🦀', '🐳', '🦒', '🐘', '🦔', '🐌', '🦋'];
+        const R = 5;
+        const rounds = Array.from({ length: R }, () => ({ opts: shuffle(POOL.slice()).slice(0, 6), t: rnd(6) }));
+        const at = Array(S.n).fill(0), frozen = Array(S.n).fill(0), D = dims();
+        const drawS = (p) => {
+          const r = rounds[at[p]], gh = Math.min(D[p].h * 0.48, 260), fs = Math.round(Math.min((D[p].w - 30) / 3, (gh - 10) / 2) * 0.55);
+          setBody(p, `<div class="holdtime">${at[p]} von ${R}</div><div class="schatten"><span class="emo">${r.opts[r.t]}</span></div>`
+            + `<div class="grid" style="--cols:3;--rows:2;--fs:${fs}px;flex:0 0 auto;height:${gh}px">${r.opts.map((a, i) => `<button type="button" tabindex="-1" class="cell emo" data-i="${i}">${a}</button>`).join('')}</div>`);
+        };
+        zones.forEach((z, p) => { setState(p, 'play'); drawS(p); });
+        runTimer(25000);
+        handler = (p, ev) => {
+          const c = ev.target.closest('.cell');
+          if (!c || performance.now() < frozen[p]) return;
+          if (+c.dataset.i === rounds[at[p]].t) {
+            at[p]++; beep(900, 0.06, 'sine', 0.04);
+            if (at[p] >= R) { done([p], at.map((v, i) => i === p ? 'Alle 5 Schatten erkannt!' : `${v} von ${R}`), at.map(pos)); return; }
+            drawS(p);
+          } else { c.classList.add('wrong'); freeze(p, frozen); }
+        };
+        later(() => done(winnersMax(at), at.map(v => `${v} von ${R}`), at.map(pos)), 25000);
+      }
+    },
+    {
+      id: 'korb', name: 'Korbwurf', neu: true,
+      rule: 'Der Korb fährt hin und her. Tippe, um gerade nach oben zu werfen. 6 Würfe!',
+      desc: 'Oben fährt ein Basketballkorb hin und her, unten liegt dein Ball. Tippe, um ihn gerade nach oben zu werfen. Triff im richtigen Moment! Wer mit 6 Würfen die meisten Körbe macht, gewinnt.',
+      play(done) {
+        const N = 6, FLY = 450, hits = Array(S.n).fill(0), thr = Array(S.n).fill(0), wait = Array(S.n).fill(false);
+        const a = 1.3 + rand() * 0.5, b = 2.9 + rand() * 0.7, ph = rand() * 6;
+        let hx = 0.5;
+        setAll('play', `<div class="holdtime">0 Körbe · 6 Würfe</div><div class="hoop"></div><i class="kball emo">🏀</i>`);
+        const info = (p) => { const h = q(p, '.holdtime'); if (h) h.textContent = `${hits[p]} ${hits[p] === 1 ? 'Korb' : 'Körbe'} · ${N - thr[p]} ${N - thr[p] === 1 ? 'Wurf' : 'Würfe'}`; };
+        const end = () => done(winnersMax(hits), hits.map(v => v === 1 ? '1 Korb' : v + ' Körbe'), hits.map(pos));
+        animate((dt, t) => {
+          hx = 0.5 + 0.3 * Math.sin(t * a + ph) + 0.1 * Math.sin(t * b);
+          zones.forEach((z, p) => { const h = q(p, '.hoop'); if (h) h.style.left = hx * 100 + '%'; });
+        });
+        handler = (p) => {
+          if (wait[p] || thr[p] >= N) return;
+          thr[p]++; wait[p] = true;
+          const ball = q(p, '.kball'); if (ball) ball.classList.add('fly');
+          beep(350, 0.05, 'triangle', 0.04);
+          later(() => {
+            const ok = Math.abs(hx - 0.5) < 0.08;
+            if (ok) { hits[p]++; tune([700, 1050]); } else buzz();
+            const hp = q(p, '.hoop'); if (hp && ok) { hp.classList.remove('swish'); void hp.offsetWidth; hp.classList.add('swish'); }
+            info(p);
+            later(() => { if (ball) ball.classList.remove('fly'); wait[p] = false; if (thr.every(v => v >= N)) later(end, 500); }, 350);
+          }, FLY);
+        };
+        runTimer(22000);
+        later(end, 22000);
       }
     }
   ];

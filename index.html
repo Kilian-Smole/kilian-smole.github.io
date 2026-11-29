@@ -221,6 +221,14 @@ h2,h3{margin:0}
 .up span{color:var(--muted);font-weight:600;font-size:.9rem;line-height:1.35}
 .over-row{display:flex;gap:10px}
 .over-row > *{flex:1}
+.solo-over{place-items:safe center}
+@media (orientation:landscape) and (max-height:560px){
+  .over-card{max-width:760px;padding:14px 18px;gap:10px}
+  .over-card h2{font-size:1.9rem}
+  .ups{grid-template-columns:repeat(3,1fr)}
+  .up{flex-direction:column;text-align:center;gap:6px;padding:10px}
+  .up span{font-size:.82rem}
+}
 
 /* ---------- Spielfeld ---------- */
 .arena{position:fixed;inset:0;display:grid;gap:5px;background:var(--bg);touch-action:none;
@@ -700,15 +708,28 @@ h2,h3{margin:0}
     };
   }
 
+  // ---------- Querformat fürs Solo-Abenteuer ----------
+  // In der Android-App dreht DaumenApp den Bildschirm, im Browser wird es mit screen.orientation versucht
+  let querNow = false;
+  const inApp = () => !!(window.DaumenApp && window.DaumenApp.setLandscape);
+  function quer(on) {
+    if (on === querNow) return;
+    querNow = on;
+    try { if (inApp()) { window.DaumenApp.setLandscape(on); return; } } catch (e) {}
+    try { const o = screen.orientation; if (o && o.lock) (on ? o.lock('landscape') : o.lock('portrait')).catch(() => {}); } catch (e) {}
+  }
+
   // ---------- Bildschirme ----------
   const SCREENS = ['menu', 'solo', 'online', 'shop'];
   function show(id) {
     SCREENS.forEach(s => { $(s).hidden = s !== id; });
+    quer(id === 'solo');
     arena.hidden = true; hub.hidden = true; center.hidden = true;
     if (id === 'menu') { renderLists(); syncWallet(); }
   }
   function showArena() {
     SCREENS.forEach(s => { $(s).hidden = true; });
+    quer(false);
     arena.hidden = false; hub.hidden = false; center.hidden = true; disarmHub();
   }
 
@@ -1865,7 +1886,13 @@ h2,h3{margin:0}
     cv.width = Math.round(SO.W * SO.dpr); cv.height = Math.round(SO.H * SO.dpr);
     ctx.setTransform(SO.dpr, 0, 0, SO.dpr, 0, 0);
   }
-  window.addEventListener('resize', () => { if (!$('solo').hidden) { soloSize(); if (!SO.run || !SO.run.live) soloDraw(); } });
+  window.addEventListener('resize', () => {
+    if ($('solo').hidden) return;
+    soloSize();
+    if (SO.run) SO.run.gy = SO.H * 0.8;
+    if (!SO.run || !SO.run.live) soloDraw();
+    if (!$('solo-over').hidden && $('over-stats').hidden) soloOverlay('start');
+  });
 
   function openSolo() {
     unlockAudio();
@@ -1893,7 +1920,8 @@ h2,h3{margin:0}
     st.hidden = true;
     if (kind === 'start') {
       $('over-title').textContent = 'Solo-Abenteuer';
-      $('over-text').textContent = 'Tippe irgendwo auf den Bildschirm, um zu springen. Spring über Kakteen, aber nicht in die Vögel! Nach jedem Lauf darfst du ein verrücktes Upgrade wählen.';
+      $('over-text').textContent = 'Tippe irgendwo auf den Bildschirm, um zu springen. Spring über Kakteen, aber nicht in die Vögel! Nach jedem Lauf darfst du ein verrücktes Upgrade wählen.'
+        + (!inApp() && SO.H > SO.W ? ' Tipp: Dreh dein Handy quer, dann siehst du die Hindernisse viel früher!' : '');
       $('solo-go').hidden = false; $('solo-go').textContent = 'Starten';
       return;
     }

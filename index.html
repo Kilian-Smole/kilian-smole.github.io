@@ -446,7 +446,7 @@ h2,h3{margin:0}
     </section>
 
     <div class="modes">
-      <button type="button" class="mode solo-card" id="go-solo"><span class="mode-icon emo" aria-hidden="true">🏃</span><b>Solo-Abenteuer</b><span>Ein Knopf, verrückte Upgrades, so weit wie möglich kommen</span><em id="best-label">Rekord: 0 m</em></button>
+      <button type="button" class="mode solo-card" id="go-solo"><span class="mode-icon emo" aria-hidden="true">🏃</span><b>Solo-Abenteuer</b><span>Ein Knopf, verrückte Upgrades, 1 Münze pro 100 m</span><em id="best-label">Rekord: 0 m</em></button>
       <button type="button" class="mode online-card" id="go-online"><span class="mode-icon emo" aria-hidden="true">📱</span><b>Mehrere Handys</b><span>Raum-Code teilen, jeder spielt auf seinem Handy</span><em>2 bis 4 Handys</em></button>
     </div>
 
@@ -479,6 +479,7 @@ h2,h3{margin:0}
   <div class="solo-hud">
     <button type="button" class="hud-btn" id="solo-exit" aria-label="Zurück zum Menü">✕</button>
     <div class="hud-stat"><small>Strecke</small><b id="solo-dist">0 m</b></div>
+    <div class="hud-stat"><small>Münzen</small><b id="solo-coins">0</b></div>
     <div class="hud-ups emo" id="solo-ups"></div>
   </div>
   <div class="solo-over" id="solo-over">
@@ -534,7 +535,7 @@ h2,h3{margin:0}
 <section id="shop" class="screen menu" hidden aria-labelledby="shop-title">
   <div class="menu-inner">
     <div class="sub-head"><button type="button" class="back" id="shop-back">← Menü</button><h2 class="screen-title" id="shop-title">Kostüme</h2><span class="coins"><span class="coin"></span><span id="coins3">0</span></span></div>
-    <p class="note">Dein Kostüm ist deine Figur im Solo-Abenteuer. In der Party trägt es Spieler Rot. Münzen bekommst du für jedes fertige Party-Spiel.</p>
+    <p class="note">Dein Kostüm ist deine Figur im Solo-Abenteuer. In der Party trägt es Spieler Rot. Münzen bekommst du für jedes fertige Party-Spiel und im Solo-Abenteuer (1 Münze pro 100 m).</p>
     <div class="costumes" id="costumes"></div>
   </div>
 </section>
@@ -2240,7 +2241,27 @@ h2,h3{margin:0}
     { id: 'mond', e: '🌙', name: 'Mond-Schwerkraft', text: 'Du schwebst viel länger durch die Luft.' },
     { id: 'turbo', e: '⚡', name: 'Turbo', text: 'Alles ist schneller. Nur für Profis!' },
     { id: 'rueck', e: '🔄', name: 'Rückwärts-Welt', text: 'Die ganze Welt läuft andersherum. Total verwirrend!' },
-    { id: 'bogen', e: '🌈', name: 'Regenbogen-Spur', text: 'Du ziehst einen Regenbogen hinter dir her. Einfach schön.' }
+    { id: 'bogen', e: '🌈', name: 'Regenbogen-Spur', text: 'Du ziehst einen Regenbogen hinter dir her. Einfach schön.' },
+    { id: 'schild', e: '🛡️', name: 'Schutzschild', text: 'Ein Schild rettet dich einmal pro Lauf.' },
+    { id: 'herz', e: '❤️', name: 'Extra-Herz', text: 'Du hast ein Leben mehr pro Lauf.' },
+    { id: 'langsam', e: '🐢', name: 'Schildkröten-Tempo', text: 'Alles läuft 15 % langsamer.' },
+    { id: 'gemuetlich', e: '🧊', name: 'Gemütlich', text: 'Es wird nur halb so schnell schneller.' },
+    { id: 'fallschirm', e: '🪂', name: 'Fallschirm', text: 'Du fällst viel langsamer wieder runter.' },
+    { id: 'kaenguru', e: '🦘', name: 'Känguru-Beine', text: 'Du springst 20 % höher.' },
+    { id: 'dreifach', e: '🔺', name: 'Dreifachsprung', text: 'Ein Extra-Sprung in der Luft.' },
+    { id: 'ballon', e: '🎈', name: 'Ballon', text: 'Keine Sprünge mehr übrig? Tippen lässt dich kurz schweben.' },
+    { id: 'scheuche', e: '🎃', name: 'Vogelscheuche', text: 'Nur noch halb so viele Vögel.' },
+    { id: 'kaktusklein', e: '🌱', name: 'Mini-Kakteen', text: 'Alle Kakteen sind 30 % kleiner.' },
+    { id: 'wind', e: '🌬️', name: 'Rückenwind', text: 'Mehr Platz zwischen den Hindernissen.' },
+    { id: 'warnung', e: '❗', name: 'Frühwarnung', text: 'Ein Ausrufezeichen warnt dich vor dem nächsten Hindernis.' },
+    { id: 'geist', e: '👻', name: 'Geister-Modus', text: 'Alle 10 Sekunden bist du kurz unverwundbar.' },
+    { id: 'rakete', e: '🚀', name: 'Raketen-Start', text: 'Du startest bei 100 m und bist am Anfang unverwundbar.' },
+    { id: 'reflexe', e: '⏳', name: 'Blitz-Reflexe', text: 'Die Zeit wird langsamer, wenn ein Hindernis nah ist.' },
+    { id: 'gold', e: '🪙', name: 'Goldsucher', text: 'Du bekommst schon alle 70 m eine Münze.' },
+    { id: 'krone', e: '👑', name: 'Krone', text: 'Du trägst eine goldene Krone. Sehr königlich.' },
+    { id: 'sonne', e: '☀️', name: 'Sonnenschein', text: 'Tag statt Nacht.' },
+    { id: 'schnee', e: '❄️', name: 'Schneegestöber', text: 'Es schneit beim Laufen.' },
+    { id: 'konfetti', e: '🎉', name: 'Konfetti-Sprünge', text: 'Bei jedem Sprung fliegt Konfetti.' }
   ];
   const cv = $('solo-cv'), ctx = cv.getContext('2d');
   const SO = { ups: [], run: null, raf: 0, W: 0, H: 0, dpr: 1, choices: [] };
@@ -2277,9 +2298,17 @@ h2,h3{margin:0}
     const H = SO.H;
     SO.run = {
       live, t: 0, dist: 0, y: 0, vy: 0, jumps: 0, ground: true, obs: [], coins: [], parts: [], trail: [],
-      nextObs: 1.4, nextCoin: 0.6, got: 0, lives: has('hund') ? 1 : 0, inv: 0, scroll: 0, gy: H * 0.8
+      nextObs: 1.4, nextCoin: 0.6, got: 0, lives: has('hund') ? 1 : 0, inv: 0, scroll: 0, gy: H * 0.8,
+      saves: [], hover: 0, hovered: false, conf: [], coinsGot: 0
     };
+    // Leben: Herz und Schild zuerst, der Hund zuletzt (er läuft sichtbar mit)
+    if (has('herz')) SO.run.saves.push('Herz!');
+    if (has('schild')) SO.run.saves.push('Schild!');
+    if (has('hund')) SO.run.saves.push('Wuff!');
+    SO.run.lives = SO.run.saves.length;
+    if (has('rakete') && live) { SO.run.dist = 100; SO.run.coinsGot = Math.floor(100 / coinStep()); SO.run.inv = 2; SO.run.parts.push({ x: SO.W * 0.22, y: SO.run.gy - H * 0.25, t: 1.4, txt: 'Raketen-Start!', save: true }); }
   }
+  function coinStep() { return has('gold') ? 70 : 100; }
   const soloSizeMul = () => (has('mini') ? 0.6 : 1) * (has('riese') ? 1.7 : 1);
   const soloCoinMul = () => 1 + (has('riese') ? 1 : 0) + (has('turbo') ? 1 : 0) + (has('rueck') ? 2 : 0);
 
@@ -2290,14 +2319,14 @@ h2,h3{margin:0}
     st.hidden = true;
     if (kind === 'start') {
       $('over-title').textContent = 'Solo-Abenteuer';
-      $('over-text').textContent = 'Tippe irgendwo auf den Bildschirm, um zu springen. Spring über Kakteen, aber nicht in die Vögel! Nach jedem Lauf darfst du ein verrücktes Upgrade wählen.'
+      $('over-text').textContent = 'Tippe irgendwo auf den Bildschirm, um zu springen. Spring über Kakteen, aber nicht in die Vögel! Für jede 100 m bekommst du 1 Münze. Nach jedem Lauf darfst du ein verrücktes Upgrade wählen.'
         + (!inApp() && SO.H > SO.W ? ' Tipp: Dreh dein Handy quer, dann siehst du die Hindernisse viel früher!' : '');
       $('solo-go').hidden = false; $('solo-go').textContent = 'Starten';
       return;
     }
     $('over-title').textContent = info.record ? 'Neuer Rekord!' : 'Autsch!';
     st.hidden = false;
-    st.innerHTML = `<span>${info.dist} m</span><span>Rekord ${wallet.best} m</span>`;
+    st.innerHTML = `<span>${info.dist} m</span><span><span class="coin sm"></span> +${info.got}</span><span>Rekord ${wallet.best} m</span>`;
     const left = UPS.filter(u => !has(u.id));
     SO.choices = shuffle(left.slice()).slice(0, 3);
     if (SO.choices.length) {
@@ -2326,31 +2355,49 @@ h2,h3{margin:0}
   }
   function soloJump() {
     const R = SO.run; if (!R || !R.live) return;
-    const H = SO.H, jv = -H * 1.35 * (has('mond') ? 0.75 : 1);
+    const H = SO.H, jv = -H * 1.35 * (has('mond') ? 0.75 : 1) * (has('kaenguru') ? 1.2 : 1);
+    const maxJ = 1 + (has('doppel') ? 1 : 0) + (has('dreifach') ? 1 : 0);
     if (R.ground) { R.vy = jv; R.ground = false; R.jumps = 1; beep(520, 0.06, 'square', 0.04); }
-    else if (has('doppel') && R.jumps < 2) { R.vy = jv * 0.9; R.jumps = 2; beep(700, 0.06, 'square', 0.04); }
+    else if (R.jumps < maxJ) { R.vy = jv * 0.9; R.jumps++; R.hover = 0; beep(700, 0.06, 'square', 0.04); }
+    else if (has('ballon') && !R.hovered) { R.hover = 0.6; R.hovered = true; R.vy = 0; beep(900, 0.08, 'sine', 0.04); return; }
+    else return;
+    if (has('konfetti')) {
+      const cols = ['#ff5a5f', '#ffc83d', '#2ed47a', '#3fa7ff', '#b57bff'];
+      for (let i = 0; i < 14; i++) R.conf.push({ x: SO.W * 0.22, y: R.gy + R.y, vx: (Math.random() - 0.5) * H * 0.9, vy: -Math.random() * H * 0.8, t: 0.9, c: cols[i % 5] });
+    }
   }
   function soloStep(dt) {
     const R = SO.run, W = SO.W, H = SO.H, G = R.gy;
     const s = H * 0.1 * soloSizeMul();
-    const g = H * 3.4 * (has('mond') ? 0.5 : 1);
+    let g = H * 3.4 * (has('mond') ? 0.5 : 1);
+    if (has('fallschirm') && R.vy > 0) g *= 0.45;
     R.t += dt;
-    const speed = Math.min(H * 1.9, H * (0.75 + 0.018 * R.t)) * (has('turbo') ? 1.3 : 1);
+    const pxA = W * 0.22;
+    const near = has('reflexe') && R.obs.some(o => o.x > pxA && o.x - pxA < H * 0.45);
+    const speed = Math.min(H * 1.9, H * (0.75 + (has('gemuetlich') ? 0.009 : 0.018) * R.t))
+      * (has('turbo') ? 1.3 : 1) * (has('langsam') ? 0.85 : 1) * (near ? 0.65 : 1);
     R.scroll += speed * dt;
     R.dist += speed * dt / H * 10;
     // Figur
-    R.vy += g * dt; R.y += R.vy * dt;
-    if (R.y >= 0) { R.y = 0; R.vy = 0; R.ground = true; R.jumps = 0; }
+    if (R.hover > 0) { R.hover -= dt; R.vy = 0; } else R.vy += g * dt;
+    R.y += R.vy * dt;
+    if (R.y >= 0) { R.y = 0; R.vy = 0; R.ground = true; R.jumps = 0; R.hovered = false; }
+    // Münzen: 1 pro 100 m (Goldsucher: 70 m)
+    const cg = Math.floor(R.dist / coinStep());
+    if (cg > R.coinsGot) { R.coinsGot = cg; R.parts.push({ x: W * 0.22, y: G + R.y - H * 0.2, t: 0.9, txt: '+1' }); beep(1300, 0.06, 'sine', 0.04); }
+    R.conf.forEach(c => { c.t -= dt; c.vy += H * 2 * dt; c.x += (c.vx - speed) * dt; c.y += c.vy * dt; });
+    R.conf = R.conf.filter(c => c.t > 0);
     const px = W * 0.22, py = G + R.y;
     if (R.inv > 0) R.inv -= dt;
     if (has('bogen')) { R.trail.push({ x: px, y: py - s * 0.5 }); if (R.trail.length > 24) R.trail.shift(); }
     // Hindernisse
     R.nextObs -= dt;
     if (R.nextObs <= 0) {
-      const bird = R.t > 8 && Math.random() < 0.28;
+      const bird = R.t > 8 && Math.random() < (has('scheuche') ? 0.14 : 0.28);
+      const kk = has('kaktusklein') ? 0.7 : 1;
       if (bird) R.obs.push({ kind: 'bird', x: W + 40, w: H * 0.09, h: H * 0.07, y: G - s - H * 0.03 });
-      else { const two = R.t > 15 && Math.random() < 0.35; R.obs.push({ kind: 'cactus', n: two ? 2 : 1, x: W + 40, w: H * (two ? 0.13 : 0.07), h: H * 0.12, y: G }); }
-      R.nextObs = (bird ? 1.1 : 0.85) + Math.random() * 0.95;
+      else { const two = R.t > 15 && Math.random() < 0.35; R.obs.push({ kind: 'cactus', n: two ? 2 : 1, x: W + 40, w: H * (two ? 0.13 : 0.07) * kk, h: H * 0.12 * kk, y: G }); }
+      R.nextObs = ((bird ? 1.1 : 0.85) + Math.random() * 0.95) * (has('wind') ? 1.25 : 1);
     }
     // Im Solo-Abenteuer gibt es keine Münzen (Münzen nur für Party-Spiele)
     const box = { x: px - s * 0.32, y: py - s * 0.88, w: s * 0.64, h: s * 0.8 };
@@ -2359,10 +2406,10 @@ h2,h3{margin:0}
     for (const o of R.obs) {
       const ob = o.kind === 'bird' ? { x: o.x + o.w * 0.15, y: o.y - o.h, w: o.w * 0.7, h: o.h * 0.8 } : { x: o.x + o.w * 0.18, y: o.y - o.h * 0.9, w: o.w * 0.64, h: o.h * 0.9 };
       if (box.x < ob.x + ob.w && box.x + box.w > ob.x && box.y < ob.y + ob.h && box.y + box.h > ob.y) {
-        if (R.inv > 0) continue;
+        if (R.inv > 0 || soloGhost(R)) continue;
         if (R.lives > 0) {
           R.lives--; R.inv = 1.3; o.x = -999;
-          R.parts.push({ x: px - s, y: py - s * 1.6, t: 1.2, txt: 'Wuff!' });
+          R.parts.push({ x: px - s, y: py - s * 1.6, t: 1.2, txt: R.saves.shift() || 'Puh!', save: true });
           beep(300, 0.15, 'triangle', 0.08);
           continue;
         }
@@ -2383,15 +2430,19 @@ h2,h3{margin:0}
     R.parts.forEach(p => { p.t -= dt; p.y -= H * 0.15 * dt; });
     R.parts = R.parts.filter(p => p.t > 0);
     $('solo-dist').textContent = Math.floor(R.dist) + ' m';
+    $('solo-coins').textContent = R.coinsGot;
   }
+  function soloGhost(R) { return has('geist') && R.t > 9 && (R.t % 10) > 8.5; }
   function soloDie() {
     const R = SO.run; R.live = false;
     beep(110, 0.4, 'sawtooth', 0.08);
     const dist = Math.floor(R.dist), record = dist > wallet.best;
     if (record) wallet.best = dist;
+    const coins = Math.floor(R.dist / coinStep());
+    addCoins(coins);
     saveWallet();
     soloDraw();
-    setTimeout(() => { if (!$('solo').hidden) soloOverlay('dead', { dist, got: R.got, record }); }, 450);
+    setTimeout(() => { if (!$('solo').hidden) soloOverlay('dead', { dist, got: coins, record }); }, 450);
   }
   function soloDraw() {
     const W = SO.W, H = SO.H, R = SO.run; if (!R) return;
@@ -2399,21 +2450,27 @@ h2,h3{margin:0}
     ctx.save();
     ctx.clearRect(0, 0, W, H);
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#1b1740'); sky.addColorStop(0.7, '#3a2f7a'); sky.addColorStop(1, '#4b3f9e');
+    const day = has('sonne');
+    if (day) { sky.addColorStop(0, '#4aa8ff'); sky.addColorStop(0.7, '#8fd0ff'); sky.addColorStop(1, '#c4e8ff'); }
+    else { sky.addColorStop(0, '#1b1740'); sky.addColorStop(0.7, '#3a2f7a'); sky.addColorStop(1, '#4b3f9e'); }
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
     if (has('rueck')) { ctx.translate(W, 0); ctx.scale(-1, 1); }
-    // Sterne und Hügel (Parallaxe)
-    ctx.fillStyle = 'rgba(255,255,255,.55)';
-    for (let i = 0; i < 40; i++) { const x = ((i * 137.5 - R.scroll * 0.05) % W + W) % W, y = (i * 61) % (G * 0.6); ctx.fillRect(x, y, 2, 2); }
+    // Sterne (oder Sonne) und Hügel (Parallaxe)
+    if (day) {
+      ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.arc(W * 0.8, H * 0.18, H * 0.07, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,.55)';
+      for (let i = 0; i < 40; i++) { const x = ((i * 137.5 - R.scroll * 0.05) % W + W) % W, y = (i * 61) % (G * 0.6); ctx.fillRect(x, y, 2, 2); }
+    }
     const hill = (amp, freq, sp, col, base) => {
       ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, H);
       for (let x = 0; x <= W + 20; x += 20) ctx.lineTo(x, base - amp * (0.5 + 0.5 * Math.sin((x + R.scroll * sp) * freq)));
       ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
     };
-    hill(H * 0.12, 0.006, 0.2, '#2c2563', G - H * 0.02);
-    hill(H * 0.07, 0.011, 0.45, '#352d75', G);
+    hill(H * 0.12, 0.006, 0.2, day ? '#5cbf7a' : '#2c2563', G - H * 0.02);
+    hill(H * 0.07, 0.011, 0.45, day ? '#48a866' : '#352d75', G);
     // Boden
-    ctx.fillStyle = '#221c4f'; ctx.fillRect(0, G, W, H - G);
+    ctx.fillStyle = day ? '#6b4f2e' : '#221c4f'; ctx.fillRect(0, G, W, H - G);
     ctx.fillStyle = '#2ed47a'; ctx.fillRect(0, G, W, 4);
     ctx.fillStyle = 'rgba(255,255,255,.08)';
     for (let x = -((R.scroll) % 60); x < W; x += 60) ctx.fillRect(x, G + 16, 26, 4);
@@ -2436,6 +2493,11 @@ h2,h3{margin:0}
         for (let i = 0; i < o.n; i++) ctx.fillText('🌵', o.x + o.w / (o.n * 2) * (1 + i * 2), o.y + o.h * 0.08);
       }
     });
+    // Frühwarnung: blinkendes ! am rechten Rand, kurz bevor ein Hindernis kommt
+    if (has('warnung') && R.live && R.nextObs < 0.7 && Math.floor(R.t * 8) % 2) {
+      ctx.fillStyle = '#ffc83d'; ctx.font = `bold ${Math.round(H * 0.09)}px ${DF()}`;
+      ctx.fillText('!', W - H * 0.06, G - H * 0.06);
+    }
     // Regenbogen-Spur
     if (R.trail.length > 1) {
       const cols = ['#ff5a5f', '#ffc83d', '#2ed47a', '#3fa7ff', '#b57bff'];
@@ -2446,19 +2508,39 @@ h2,h3{margin:0}
     const px = W * 0.22, py = G + R.y;
     const ef = EF();
     ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff';
-    if (R.lives > 0) { ctx.font = `${Math.round(s * 0.75)}px ${ef}`; ctx.fillText('🐶', px - s * 1.1, G - Math.abs(Math.sin(R.t * 12)) * s * 0.12); }
+    if (R.saves && R.saves.includes('Wuff!')) { ctx.font = `${Math.round(s * 0.75)}px ${ef}`; ctx.fillText('🐶', px - s * 1.1, G - Math.abs(Math.sin(R.t * 12)) * s * 0.12); }
+    if (R.saves && R.saves.includes('Schild!')) {
+      ctx.strokeStyle = 'rgba(63,167,255,.75)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(px, py - s * 0.42, s * 0.72, 0, Math.PI * 2); ctx.stroke();
+    }
     // Figur
     ctx.save();
     ctx.translate(px, py);
     if (!R.ground) ctx.rotate(Math.max(-0.4, Math.min(0.4, R.vy / H * 0.3)));
     if (R.inv > 0 && Math.floor(R.inv * 10) % 2) ctx.globalAlpha = 0.4;
+    if (soloGhost(R)) ctx.globalAlpha = 0.35;
     ctx.fillStyle = '#ffffff';
     ctx.font = `${Math.round(s)}px ${ef}`;
-    ctx.fillText(myEmoji(), 0, R.ground ? -Math.abs(Math.sin(R.t * 14)) * s * 0.06 : 0);
+    const bob = R.ground ? -Math.abs(Math.sin(R.t * 14)) * s * 0.06 : 0;
+    ctx.fillText(myEmoji(), 0, bob);
+    if (has('krone')) { ctx.font = `${Math.round(s * 0.5)}px ${ef}`; ctx.fillText('👑', 0, bob - s * 0.82); }
+    if (R.hover > 0) { ctx.font = `${Math.round(s * 0.6)}px ${ef}`; ctx.fillText('🎈', s * 0.1, bob - s * 1.05); }
     ctx.restore();
+    // Konfetti
+    (R.conf || []).forEach(c => { ctx.globalAlpha = Math.min(1, c.t * 2); ctx.fillStyle = c.c; ctx.fillRect(c.x, c.y, 6, 9); });
+    ctx.globalAlpha = 1;
+    // Schnee
+    if (has('schnee')) {
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      for (let i = 0; i < 45; i++) {
+        const y = ((i * 53 + R.t * H * 0.12 * (1 + (i % 3) * 0.3)) % H);
+        const x = (((i * 131.7 - R.scroll * 0.15 + Math.sin(R.t + i) * 12) % W) + W) % W;
+        ctx.beginPath(); ctx.arc(x, y, 2 + (i % 3), 0, Math.PI * 2); ctx.fill();
+      }
+    }
     // Funken
     ctx.font = `bold ${Math.round(H * 0.035)}px ${DF()}`;
-    R.parts.forEach(p => { ctx.globalAlpha = Math.min(1, p.t * 2); ctx.fillStyle = p.txt === 'Wuff!' ? '#f6f3ff' : '#ffcf3f'; ctx.fillText(p.txt, p.x, p.y); });
+    R.parts.forEach(p => { ctx.globalAlpha = Math.min(1, p.t * 2); ctx.fillStyle = p.save ? '#f6f3ff' : '#ffcf3f'; ctx.fillText(p.txt, p.x, p.y); });
     ctx.globalAlpha = 1;
     ctx.restore();
   }

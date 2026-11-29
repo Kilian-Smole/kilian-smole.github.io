@@ -1,5 +1,5 @@
 // Daumen-Chaos: speichert alle Dateien, damit das Spiel offline läuft
-const CACHE = 'daumen-chaos-v7';
+const CACHE = 'daumen-chaos-v8';
 const FILES = [
   "./",
   "index.html",

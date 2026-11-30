@@ -489,7 +489,7 @@ h2,h3{margin:0}
         <div class="join-row"><input id="on-code" maxlength="4" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="k7mp"><button type="button" class="btn2" id="on-join">Beitreten</button></div>
       </div>
       <ol class="steps">
-        <li>Teile diese Seite in claude.ai über <b>Teilen</b> mit deinen Freunden.</li>
+        <li id="on-step1">Teile diese Seite in claude.ai über <b>Teilen</b> mit deinen Freunden.</li>
         <li>Einer tippt <b>Raum erstellen</b> und sagt den Code.</li>
         <li>Die anderen öffnen die Seite auf ihrem Handy und tippen den Code ein.</li>
       </ol>
@@ -538,8 +538,17 @@ h2,h3{margin:0}
   const NAMES = ['Rot', 'Blau', 'Gelb', 'Grün'];
   const $ = (id) => document.getElementById(id);
   const arena = $('arena'), hub = $('hub'), center = $('center');
-  // Ohne claude.ai (z. B. als App) gibt es keinen Online-Raum: Karte ausblenden
-  if (!(window.claude && typeof window.claude.use === 'function')) {
+  // ---------- Firebase (Online-Modus außerhalb von claude.ai) ----------
+  // Hier die Werte aus der Firebase-Konsole eintragen (Projekteinstellungen → Deine Apps → Web-App).
+  const FIREBASE_CONFIG = {
+    // Für die Realtime Database reicht die databaseURL
+    databaseURL: 'https://daumen-chaos-default-rtdb.firebaseio.com',
+    projectId: 'daumen-chaos'
+  };
+  const HAS_CLAUDE_ROOM = !!(window.claude && typeof window.claude.use === 'function');
+  const HAS_FIREBASE = !!FIREBASE_CONFIG.databaseURL;
+  // Ohne claude.ai und ohne Firebase gibt es keinen Online-Raum: Karte ausblenden
+  if (!HAS_CLAUDE_ROOM && !HAS_FIREBASE) {
     $('go-online').hidden = true;
     document.querySelector('.modes').classList.add('single');
   }
@@ -2297,9 +2306,65 @@ h2,h3{margin:0}
   const ON = { nr: null, code: null, role: null, myPeer: null, unsub: null, timer: null, G: null, myRes: null, lastKey: '', paid: '' };
   let roomP = null;
   const getRoom = () => {
-    if (!roomP) roomP = (window.claude && typeof window.claude.use === 'function') ? window.claude.use('room').catch(() => null) : Promise.resolve(null);
+    if (!roomP) {
+      roomP = HAS_CLAUDE_ROOM ? window.claude.use('room').catch(() => null)
+        : HAS_FIREBASE ? firebaseRoom().catch(() => null)
+        : Promise.resolve(null);
+      // Bei einem Fehler (z. B. kein Internet) beim nächsten Mal neu versuchen
+      roomP.then(r => { if (!r) roomP = null; });
+    }
     return roomP;
   };
+  if (!HAS_CLAUDE_ROOM) $('on-step1').innerHTML = 'Schick deinen Freunden den Link <b>' + esc(location.host || 'zum Spiel') + '</b>.';
+
+  // Firebase-Ersatz für den claude.ai-Raum: gleiche Funktionen (join, presence, peers, onPeers, leave)
+  const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  const loadScript = (src) => new Promise((ok, fail) => {
+    if (document.querySelector(`script[src="${src}"]`)) { ok(); return; }
+    const s = document.createElement('script');
+    s.src = src; s.onload = ok; s.onerror = () => { s.remove(); fail(new Error('load')); };
+    document.head.appendChild(s);
+  });
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, fail) => setTimeout(() => fail(new Error('timeout')), ms))]);
+  async function firebaseRoom() {
+    await loadScript(FB_SDK + 'firebase-app-compat.js');
+    await loadScript(FB_SDK + 'firebase-database-compat.js');
+    const fb = window.firebase;
+    if (!fb.apps.length) fb.initializeApp(FIREBASE_CONFIG);
+    const db = fb.database();
+    const STAMP = fb.database.ServerValue.TIMESTAMP;
+    return {
+      async join(name) {
+        const myId = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        const base = db.ref('rooms/' + name + '/peers');
+        const meRef = base.child(myId);
+        const mine = {};
+        let list = [];
+        // Präsenz als JSON-Text speichern: Firebase verliert sonst leere Listen
+        const write = () => meRef.set({ p: JSON.stringify(mine), t: STAMP });
+        await withTimeout(write(), 10000);
+        meRef.onDisconnect().remove();
+        return {
+          presence(obj) { Object.assign(mine, obj); return write(); },
+          peers() { return list; },
+          onPeers(cb, onErr) {
+            const h = (snap) => {
+              const v = snap.val() || {};
+              list = Object.keys(v).map(k => {
+                let pr = {};
+                try { pr = JSON.parse((v[k] && v[k].p) || '{}') || {}; } catch (e) {}
+                return { peer: k, sameTab: k === myId, kind: 'viewer', presence: pr };
+              });
+              cb();
+            };
+            base.on('value', h, () => { if (onErr) onErr(); });
+            return () => base.off('value', h);
+          },
+          leave() { return meRef.onDisconnect().cancel().catch(() => {}).then(() => meRef.remove()); }
+        };
+      }
+    };
+  }
   const setStatus = (t) => { $('on-status').textContent = t || ''; };
   const CODE_CH = 'abcdefghkmnpqrstuvwxyz23456789';
   const makeCode = () => Array.from({ length: 4 }, () => CODE_CH[Math.floor(Math.random() * CODE_CH.length)]).join('');
@@ -2313,7 +2378,12 @@ h2,h3{margin:0}
     $('on-create').disabled = true; $('on-join').disabled = true;
     setStatus('Verbinde …');
     getRoom().then(room => {
-      if (!room) { setStatus('Mehrere Handys geht nur, wenn diese Seite direkt in claude.ai geöffnet ist und deine Freunde Zugriff haben (über „Teilen“).'); return; }
+      if (!room) {
+        setStatus(HAS_CLAUDE_ROOM || !HAS_FIREBASE
+          ? 'Mehrere Handys geht nur, wenn diese Seite direkt in claude.ai geöffnet ist und deine Freunde Zugriff haben (über „Teilen“).'
+          : 'Keine Verbindung zum Online-Server. Prüf dein Internet und tippe nochmal auf „Mehrere Handys“.');
+        return;
+      }
       setStatus('');
       $('on-create').disabled = false; $('on-join').disabled = false;
     });

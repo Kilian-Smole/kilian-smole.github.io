@@ -1,5 +1,5 @@
 // Daumen-Chaos: speichert alle Dateien, damit das Spiel offline läuft
-const CACHE = 'daumen-chaos-v6';
+const CACHE = 'daumen-chaos-v7';
 const FILES = [
   "./",
   "index.html",
@@ -22,6 +22,9 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  // Online-Verbindungen (Firebase) nie aus dem Speicher beantworten; nur eigene Dateien und das Firebase-Programm speichern
+  const url = new URL(e.request.url);
+  if (url.origin !== self.location.origin && url.hostname !== 'www.gstatic.com') return;
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((res) => {
     const copy = res.clone();
     caches.open(CACHE).then((c) => c.put(e.request, copy));

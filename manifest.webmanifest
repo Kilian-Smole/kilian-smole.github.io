@@ -1,7 +1,7 @@
 {
   "name": "Daumen-Chaos",
   "short_name": "Daumen-Chaos",
-  "description": "42 verrückte Minispiele für 2 bis 4 Leute an einem Handy und ein Solo-Abenteuer.",
+  "description": "42 verrückte Minispiele für 2 bis 4 Leute an einem Handy oder über mehrere Handys und ein Solo-Abenteuer.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",

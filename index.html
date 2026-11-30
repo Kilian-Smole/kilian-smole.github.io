@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#15132b">
-<meta name="description" content="42 verrückte Minispiele für 2 bis 4 Leute an einem Handy und ein Solo-Abenteuer.">
+<meta name="description" content="42 verrückte Minispiele für 2 bis 4 Leute an einem Handy oder über mehrere Handys und ein Solo-Abenteuer.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -421,7 +421,7 @@ h2,h3{margin:0}
         <button type="button" class="coins" id="coins-btn" aria-label="Münzen und Kostüme"><span class="coin"></span><span id="coins">0</span></button>
       </div>
       <h1>Daumen-<br><span>C</span><span>h</span><span>a</span><span>o</span><span>s</span></h1>
-      <p class="tag">42 verrückte Minispiele für 2 bis 4 Leute an einem Handy und ein Abenteuer für dich allein.</p>
+      <p class="tag">42 verrückte Minispiele für 2 bis 4 Leute, ein Abenteuer für dich allein und Duelle über mehrere Handys.</p>
     </header>
 
     <section class="card party" aria-labelledby="party-title">
@@ -535,7 +535,7 @@ h2,h3{margin:0}
 <section id="shop" class="screen menu" hidden aria-labelledby="shop-title">
   <div class="menu-inner">
     <div class="sub-head"><button type="button" class="back" id="shop-back">← Menü</button><h2 class="screen-title" id="shop-title">Kostüme</h2><span class="coins"><span class="coin"></span><span id="coins3">0</span></span></div>
-    <p class="note">Dein Kostüm ist deine Figur im Solo-Abenteuer. In der Party trägt es Spieler Rot. Münzen bekommst du für jedes fertige Party-Spiel und im Solo-Abenteuer (1 Münze pro 100 m).</p>
+    <p class="note">Dein Kostüm ist deine Figur im Solo-Abenteuer. In der Party trägt es Spieler Rot, und online sehen es deine Freunde. Münzen bekommst du für jedes fertige Party-Spiel und im Solo-Abenteuer (1 Münze pro 100 m).</p>
     <div class="costumes" id="costumes"></div>
   </div>
 </section>
@@ -557,10 +557,11 @@ h2,h3{margin:0}
   const NAMES = ['Rot', 'Blau', 'Gelb', 'Grün'];
   const $ = (id) => document.getElementById(id);
   const arena = $('arena'), hub = $('hub'), center = $('center');
-  // Ohne claude.ai (z. B. als App) gibt es keinen Online-Raum: Karte ausblenden
+  // Ohne claude.ai (App, Webseite) läuft Mehrere Handys über einen eigenen Raum (PeerJS, braucht Internet)
   if (!(window.claude && typeof window.claude.use === 'function')) {
-    $('go-online').hidden = true;
-    document.querySelector('.modes').classList.add('single');
+    const st = document.querySelectorAll('#on-start .steps li');
+    if (st[0]) st[0].innerHTML = 'Alle brauchen <b>Internet</b> und Daumen-Chaos auf dem Handy.';
+    if (st[2]) st[2].innerHTML = 'Die anderen tippen auf <b>Mehrere Handys</b> und geben den Code ein.';
   }
 
   // ---------- Speicher (nur auf diesem Gerät) ----------
@@ -2590,10 +2591,115 @@ h2,h3{margin:0}
   // ---------- Mehrere Handys (room) ----------
   const ON = { nr: null, code: null, role: null, myPeer: null, unsub: null, timer: null, G: null, myRes: null, lastKey: '', paid: '' };
   let roomP = null;
+  const HAS_CLAUDE = !!(window.claude && typeof window.claude.use === 'function');
   const getRoom = () => {
-    if (!roomP) roomP = (window.claude && typeof window.claude.use === 'function') ? window.claude.use('room').catch(() => null) : Promise.resolve(null);
+    if (!roomP) roomP = HAS_CLAUDE ? window.claude.use('room').catch(() => null) : loadPeerLib().then(ok => (ok ? makePeerRoom() : null));
+    if (!HAS_CLAUDE) roomP.then(r => { if (!r) roomP = null; });
     return roomP;
   };
+
+  // PEERROOM-START
+  // Eigener Raum ohne claude.ai (App + Webseite): WebRTC über PeerJS.
+  // Gleiche Schnittstelle wie room: join → { presence, peers, onPeers, leave }.
+  // Der Host ist der Mittelpunkt: Gäste schicken ihm ihre Presence, er schickt allen die ganze Liste.
+  function loadPeerLib() {
+    if (window.Peer) return Promise.resolve(true);
+    return new Promise((res) => {
+      const tryLoad = (srcs) => {
+        if (!srcs.length) { res(false); return; }
+        const s = document.createElement('script');
+        s.src = srcs[0];
+        s.onload = () => res(!!window.Peer);
+        s.onerror = () => { s.remove(); tryLoad(srcs.slice(1)); };
+        (document.head || document.documentElement).appendChild(s);
+      };
+      tryLoad(['peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js']);
+    });
+  }
+  function makePeerRoom() {
+    const PREFIX = 'daumenchaos-raum-';
+    return {
+      own: true,
+      join(name, role) {
+        const code = String(name).replace(/^dc-/, '');
+        const isHost = role === 'host';
+        return new Promise((resolve, reject) => {
+          const listeners = new Set(), errs = new Set();
+          let myId = null, opened = false, left = false, conn = null;
+          let myPres = {}, list = [];
+          const guests = new Map(); // peerId -> { conn, presence }
+          const notify = () => listeners.forEach(f => { try { f(); } catch (e) {} });
+          const fail = () => errs.forEach(f => { try { f(); } catch (e) {} });
+          // Gäste bekommen bei jedem Versuch eine frische Kennung (sonst ist die alte nach einem Fehlversuch noch belegt)
+          const guestId = PREFIX + 'g-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+          const peer = new Peer(isHost ? PREFIX + code : guestId, { debug: 0 });
+          const giveUp = (codeName) => { if (opened) return; opened = true; clearTimeout(to); try { peer.destroy(); } catch (e) {} reject({ code: codeName }); };
+          const to = setTimeout(() => giveUp(isHost ? 'network' : 'no_host'), 15000);
+          const hostList = () => [{ peer: myId, presence: myPres }].concat([...guests].filter(([, g]) => g.presence.role).map(([id, g]) => ({ peer: id, presence: g.presence })));
+          const broadcast = () => {
+            list = hostList();
+            const msg = { t: 'list', list };
+            guests.forEach(g => { if (g.conn.open) { try { g.conn.send(msg); } catch (e) {} } });
+            notify();
+          };
+          const handle = {
+            presence(obj) {
+              Object.assign(myPres, JSON.parse(JSON.stringify(obj || {})));
+              if (isHost) broadcast();
+              else if (conn && conn.open) { try { conn.send({ t: 'p', p: myPres }); } catch (e) {} }
+              return Promise.resolve();
+            },
+            peers() {
+              const src = isHost ? hostList() : list;
+              const out = src.map(p => ({ peer: p.peer, presence: p.presence, kind: 'viewer', sameTab: p.peer === myId }));
+              if (!out.some(p => p.sameTab)) out.push({ peer: myId, presence: myPres, kind: 'viewer', sameTab: true });
+              return out;
+            },
+            onPeers(cb, err) {
+              listeners.add(cb); if (err) errs.add(err);
+              return () => { listeners.delete(cb); if (err) errs.delete(err); };
+            },
+            leave() {
+              left = true;
+              try { if (conn) conn.close(); } catch (e) {}
+              try { peer.destroy(); } catch (e) {}
+              return Promise.resolve();
+            },
+          };
+          peer.on('open', (id) => {
+            myId = id;
+            if (isHost) { if (!opened) { opened = true; clearTimeout(to); resolve(handle); } return; }
+            if (conn) return; // nach reconnect nicht nochmal verbinden
+            conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
+            conn.on('open', () => {
+              conn.send({ t: 'p', p: myPres });
+              if (!opened) { opened = true; clearTimeout(to); resolve(handle); }
+            });
+            conn.on('data', (m) => { if (m && m.t === 'list' && Array.isArray(m.list)) { list = m.list; notify(); } });
+            conn.on('close', () => { list = []; notify(); if (!left) fail(); });
+          });
+          if (isHost) {
+            peer.on('connection', (c) => {
+              c.on('open', () => { guests.set(c.peer, { conn: c, presence: {} }); broadcast(); });
+              c.on('data', (m) => {
+                const g = guests.get(c.peer);
+                if (g && m && m.t === 'p' && m.p && typeof m.p === 'object') { g.presence = m.p; broadcast(); }
+              });
+              const gone = () => { if (guests.get(c.peer) && guests.get(c.peer).conn === c) { guests.delete(c.peer); broadcast(); } };
+              c.on('close', gone); c.on('error', gone);
+            });
+          }
+          peer.on('disconnected', () => { if (!left && opened) { try { peer.reconnect(); } catch (e) {} } });
+          peer.on('error', (e) => {
+            const t = e && e.type;
+            if (!opened) giveUp(t === 'unavailable-id' ? 'taken' : t === 'peer-unavailable' ? 'no_host' : 'network');
+            else if (t === 'peer-unavailable' && !isHost) { list = []; notify(); fail(); }
+          });
+        });
+      },
+    };
+  }
+  // PEERROOM-END
   const setStatus = (t) => { $('on-status').textContent = t || ''; };
   const CODE_CH = 'abcdefghkmnpqrstuvwxyz23456789';
   const makeCode = () => Array.from({ length: 4 }, () => CODE_CH[Math.floor(Math.random() * CODE_CH.length)]).join('');
@@ -2607,7 +2713,7 @@ h2,h3{margin:0}
     $('on-create').disabled = true; $('on-join').disabled = true;
     setStatus('Verbinde …');
     getRoom().then(room => {
-      if (!room) { setStatus('Mehrere Handys geht nur, wenn diese Seite direkt in claude.ai geöffnet ist und deine Freunde Zugriff haben (über „Teilen“).'); return; }
+      if (!room) { setStatus(HAS_CLAUDE ? 'Mehrere Handys geht nur, wenn diese Seite direkt in claude.ai geöffnet ist und deine Freunde Zugriff haben (über „Teilen“).' : 'Für Mehrere Handys brauchst du Internet. Prüf dein WLAN oder deine mobilen Daten und versuch es nochmal.'); $('on-create').disabled = false; $('on-join').disabled = false; return; }
       setStatus('');
       $('on-create').disabled = false; $('on-join').disabled = false;
     });
@@ -2619,12 +2725,19 @@ h2,h3{margin:0}
     $('on-create').disabled = true; $('on-join').disabled = true;
     setStatus('Verbinde mit Raum ' + code.toUpperCase() + ' …');
     try {
-      ON.nr = await room.join('dc-' + code);
+      ON.nr = room.own ? await room.join('dc-' + code, role) : await room.join('dc-' + code);
     } catch (e) {
+      const c = e && e.code;
+      if (c === 'taken' && role === 'host' && (joinRoom.tries = (joinRoom.tries || 0) + 1) < 4) { joinRoom(makeCode(), 'host'); return; }
+      joinRoom.tries = 0;
       $('on-create').disabled = false; $('on-join').disabled = false;
-      setStatus(e && e.code === 'not_permitted' ? 'Räume sind für dich hier leider nicht erlaubt.' : 'Das hat nicht geklappt. Versuch es gleich nochmal.');
+      setStatus(c === 'not_permitted' ? 'Räume sind für dich hier leider nicht erlaubt.'
+        : c === 'no_host' ? 'Kein Raum mit dem Code ' + code.toUpperCase() + ' gefunden. Prüf den Code – der Host muss den Raum offen lassen.'
+        : c === 'network' ? 'Keine Verbindung. Prüf dein Internet und versuch es nochmal.'
+        : 'Das hat nicht geklappt. Versuch es gleich nochmal.');
       return;
     }
+    joinRoom.tries = 0;
     ON.code = code; ON.role = role; ON.lastKey = ''; ON.myRes = null;
     ON.G = role === 'host' ? { phase: 'lobby', ep: makeCode() + makeCode(), slots: [], scores: [], rounds: cfg.onRounds, r: 0, recent: [] } : null;
     const pres = { role, costume: wallet.costume };

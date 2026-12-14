@@ -1,0 +1,1835 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Erntefeld 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
+<style>
+/* Layout: full-screen 3D scene, HUD chips floating at the edges. Single bright daytime look by choice. */
+:root{
+  --sky:#cfe6f5; --ink:#1d2a3a; --chip:rgba(29,42,58,.72); --chipLine:rgba(255,255,255,.18);
+  --gold:#ffd23f; --money:#4fd36b; --barn:#e2502c; --paper:#ffffff;
+  --display:'Baloo 2','Trebuchet MS',system-ui,sans-serif;
+  color-scheme:light;
+}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--sky);color:var(--paper);font-family:var(--display);user-select:none;-webkit-user-select:none}
+#app{position:fixed;inset:0}
+canvas{display:block;touch-action:none}
+.chip{background:var(--chip);border:1px solid var(--chipLine);border-radius:16px;backdrop-filter:blur(4px)}
+#money{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));display:flex;align-items:center;gap:8px;
+  padding:4px 14px 4px 8px;font-size:1.6rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+#fields{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:flex;gap:10px}
+.fc{width:62px;height:62px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:.8rem;font-weight:800;
+  font-variant-numeric:tabular-nums;position:relative}
+.fc svg{width:26px;height:26px}
+.pill{display:flex;align-items:center;gap:10px;padding:6px 14px;font-size:1rem;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pill svg{width:24px;height:24px;display:block}
+.pill .pbar{width:90px;height:8px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden}
+.pill .pbar i{display:block;height:100%;width:0;background:var(--gold)}
+.pill.locked{opacity:.7}
+@media (max-width:520px){.pill{font-size:.8rem}.pill .pbar{width:50px}}
+.fc.locked{opacity:.45}
+.fc .ring{position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(var(--gold) var(--p,0%),transparent 0);
+  -webkit-mask:radial-gradient(circle,transparent 30px,#000 31px);mask:radial-gradient(circle,transparent 30px,#000 31px)}
+#tank{position:fixed;right:calc(10px + env(safe-area-inset-right,0px));top:calc(70px + env(safe-area-inset-top,0px));width:46px;height:min(46vh,300px);
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:6px;gap:4px}
+#tankBar{flex:1;width:18px;border-radius:9px;background:rgba(255,255,255,.12);position:relative;overflow:hidden}
+#tankFill{position:absolute;left:0;right:0;bottom:0;height:0%;background:linear-gradient(0deg,#e8a317,var(--gold));transition:height .15s}
+#tank.full #tankFill{background:var(--barn)}
+#tankPct{font-size:.8rem;font-weight:800;font-variant-numeric:tabular-nums}
+#tank svg{width:22px;height:22px}
+#side{position:fixed;left:calc(10px + env(safe-area-inset-left,0px));top:calc(10px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:10px}
+.ib{width:54px;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--paper);cursor:pointer;font:inherit;font-size:.62rem;gap:1px}
+.ib svg{width:24px;height:24px}
+.ib:focus-visible,.buy:focus-visible,.close:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#speedo{position:fixed;left:calc(10px + env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));padding:4px 12px;font-size:1.1rem;font-weight:800;font-variant-numeric:tabular-nums}
+#speedo small{font-size:.7rem;opacity:.8}
+#info{position:fixed;left:calc(10px + env(safe-area-inset-left,0px));bottom:calc(58px + env(safe-area-inset-bottom,0px));padding:5px 12px;font-size:.82rem;font-weight:700;max-width:min(560px,60vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#side{max-height:calc(100vh - 120px);overflow-y:auto}
+#side .ib{height:48px}
+#market{position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,18,30,.45);padding:16px}
+.trend{font-weight:800}.up1{color:#2e9c47}.dn1{color:#c0392b}
+#mini{position:fixed;right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));width:170px;height:170px;border-radius:14px;border-width:2px;pointer-events:none;backdrop-filter:none;background:#5f8c3c}
+@media (max-width:520px){#mini{width:110px;height:110px}}
+#toast{position:fixed;left:50%;top:calc(86px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:6px 16px;font-size:1rem;font-weight:800;opacity:0;
+  transition:opacity .3s;pointer-events:none;white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
+#toast.show{opacity:1}
+#pop{position:fixed;right:calc(20px + env(safe-area-inset-right,0px));top:calc(58px + env(safe-area-inset-top,0px));color:var(--money);font-size:1.6rem;font-weight:800;
+  text-shadow:0 2px 0 rgba(0,0,0,.35);opacity:0;pointer-events:none}
+#pop.go{animation:pop 1.1s ease-out}
+@keyframes pop{0%{opacity:1;transform:translateY(10px)}100%{opacity:0;transform:translateY(-24px)}}
+#hint{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:6px 14px;font-size:.85rem;font-weight:600;
+  text-align:center;max-width:70vw;pointer-events:none}
+#joy{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:3px solid rgba(255,255,255,.6);background:rgba(29,42,58,.25);pointer-events:none}
+#knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.85)}
+#shop{position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,18,30,.45);padding:16px}
+.panel{background:var(--paper);color:var(--ink);border-radius:20px;padding:18px;width:100%;max-width:400px;max-height:86vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.panel h2{margin:0;font-size:1.6rem;line-height:1}
+.panel .sub{margin:0;font-family:system-ui,sans-serif;font-size:.85rem;color:#566273}
+.row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;padding:10px 12px;border:2px solid #e3e8ef;border-radius:14px}
+.row b{font-size:1.05rem}
+.row small{grid-column:1;font-family:system-ui,sans-serif;color:#566273;font-size:.8rem}
+.buy{grid-row:1/3;grid-column:2;font:inherit;font-weight:800;font-size:1rem;border:0;border-radius:99px;padding:8px 14px;background:var(--money);color:#0d2a14;cursor:pointer;
+  font-variant-numeric:tabular-nums;box-shadow:0 3px 0 #2e9c47}
+.buy:disabled{background:#d7dde5;color:#7b8796;box-shadow:none;cursor:not-allowed}
+.close{font:inherit;font-weight:800;border:0;border-radius:99px;padding:10px;background:var(--ink);color:var(--paper);cursor:pointer}
+@media (max-width:520px){#fields{top:calc(70px + env(safe-area-inset-top,0px))}.fc{width:52px;height:52px}.fc .ring{-webkit-mask:radial-gradient(circle,transparent 25px,#000 26px);mask:radial-gradient(circle,transparent 25px,#000 26px)}#money{font-size:1.3rem}#toast{top:calc(132px + env(safe-area-inset-top,0px))}#hint{display:none}}
+</style>
+
+<div id="app"></div>
+<div id="side">
+  <button class="ib chip" id="camBtn" aria-label="Kamera wechseln">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2" y="7" width="14" height="11" rx="2"/><path d="M16 11l6-3v9l-6-3z"/></svg>Kamera [E]
+  </button>
+  <button class="ib chip" id="fsBtn" aria-label="Vollbild umschalten">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Vollbild [F]
+  </button>
+  <button class="ib chip" id="vehBtn" aria-label="Fahrzeug wechseln">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="7" cy="17" r="3"/><circle cx="18" cy="18" r="2"/><path d="M4 14V8h7l2 4h6v5"/><path d="M11 8V5"/></svg>Wechseln [T]
+  </button>
+  <button class="ib chip" id="helpBtn" aria-label="Helfer ein oder aus">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></svg><span id="helpLbl">Helfer [H]</span>
+  </button>
+  <button class="ib chip" id="ovlBtn" aria-label="Abtanken">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7h12l4 4"/><path d="M19 11v6"/><path d="M15 21h8"/></svg>Abtanken [K]
+  </button>
+  <button class="ib chip" id="mktBtn" aria-label="Markt öffnen">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Markt [M]
+  </button>
+  <button class="ib chip" id="sndBtn" aria-label="Ton ein oder aus">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9c1.5 1.5 1.5 4.5 0 6"/></svg><span id="sndLbl">Ton aus</span>
+  </button>
+</div>
+<div id="info" class="chip"></div>
+<div id="market" hidden>
+  <div class="panel" role="dialog" aria-labelledby="mktTitle">
+    <h2 id="mktTitle">Markt & Silo</h2>
+    <p class="sub">Die Preise ändern sich mit der Zeit. Lagere im Silo ein und verkaufe, wenn der Preis hoch ist.</p>
+    <div id="mktList" style="display:flex;flex-direction:column;gap:8px"></div>
+    <button class="close" id="closeMkt">Schließen</button>
+  </div>
+</div>
+<div id="fields"></div>
+<div id="money" class="chip"><svg width="30" height="22" viewBox="0 0 30 22"><rect x="1" y="4" width="26" height="16" rx="3" fill="#2e9c47"/><rect x="3" y="2" width="26" height="16" rx="3" fill="#4fd36b"/><circle cx="16" cy="10" r="4" fill="#2e9c47"/></svg><span id="moneyV">0</span></div>
+<div id="pop"></div>
+<div id="tank" class="chip"><div id="tankBar"><div id="tankFill"></div></div>
+  <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M4 8h16l-2 12H6z"/><path d="M8 8l2-4h4l2 4"/></svg>
+  <span id="tankPct">0%</span></div>
+<div id="speedo" class="chip"><span id="kmh">0</span> <small>km/h</small></div>
+<canvas id="mini" width="200" height="200" class="chip" aria-label="Karte mit Feldern und Hof"></canvas>
+<div id="toast" class="chip"></div>
+<div id="hint" class="chip">WASD: fahren · T: Traktor/Mähdrescher · H: Helfer · K: abtanken · M: Markt · E: Kamera · Rotes Haus: verkaufen · Blaues Haus: Werkstatt</div>
+<div id="joy" hidden><div id="knob"></div></div>
+<div id="shop" hidden>
+  <div class="panel" role="dialog" aria-labelledby="shopTitle">
+    <h2 id="shopTitle">Werkstatt</h2>
+    <p class="sub">Rüste deinen Mähdrescher auf und kauf neue Felder dazu.</p>
+    <div id="shopList" style="display:flex;flex-direction:column;gap:8px"></div>
+    <button class="close" id="closeShop">Weiter ernten</button>
+  </div>
+</div>
+
+<script>window.addEventListener('error',function(e){if(document.getElementById('bootErr'))return;var d=document.createElement('div');d.id='bootErr';d.style.cssText='position:fixed;inset:auto 12px 12px 12px;z-index:99999;background:#2a0d0d;color:#ffe;border:1px solid #f88;border-radius:12px;padding:12px 14px;font:15px/1.4 system-ui,sans-serif';d.textContent='Das Spiel konnte nicht starten: '+(e.message||'unbekannter Fehler')+(/WebGL|context/i.test(e.message||'')?' – dein Gerät oder Browser hat 3D-Grafik (WebGL) ausgeschaltet.':'');(document.body||document.documentElement).appendChild(d)});</script>
+<script src="three.min.js"></script>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const fmt = n => Math.floor(n).toLocaleString('de-DE');
+
+// ---------- Spielstand ----------
+const UP = {
+  header: { name:'Schneidwerk', vals:[4.5,6,7.5,9,10.5,12.3],            cost:[0,400,1200,2800,6000,12000], unit:v => v.toString().replace('.',',') + ' m Arbeitsbreite' },
+  speed:  { name:'Motor',       vals:[8,10,12,14,17],                     cost:[0,350,1000,2400,5000],       unit:v => Math.round(v*3.6) + ' km/h' },
+  tank:   { name:'Korntank',    vals:[1200,2000,3200,5000,8000,12000],    cost:[0,300,900,2000,4500,9000],   unit:v => fmt(v) + ' m² Ernte' }
+};
+const CROPS = {
+  wheat:   { name:'Weizen', value:.8 },
+  barley:  { name:'Gerste', value:.9 },
+  corn:    { name:'Mais',   value:1.0 },
+  pumpkin: { name:'Kürbis', value:1.4 }
+};
+const SAVE_KEY = 'erntefeld3d-v4';
+let S = { money:0, lv:{header:0,speed:0,tank:0}, owned:[1], earned:0 };
+const GRAIN = t => t === 'wheat' || t === 'barley';
+try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d) S = { ...S, ...d, lv:{...S.lv,...d.lv} }; } catch(e){}
+const own = f => S.owned.includes(f.no);
+// Neue Spielstand-Teile (Silo, Zeit, Wetter, Fahrzeuge, Aufträge, Erfolge)
+S.silo = S.silo || { wheat:0, barley:0, corn:0, pumpkin:0 };
+S.day = S.day || 1; if (S.tod == null) S.tod = 9.5;
+S.combine = S.combine || 'std'; S.combines = S.combines || ['std'];
+S.tools = S.tools || ['trailer']; S.tool = S.tool || 'trailer';
+S.ach = S.ach || []; S.st = Object.assign({ ha:0, bales:0, contracts:0 }, S.st || {});
+S.helper = S.helper ?? true;
+S.workers = S.workers || 0; S.auto = S.auto || [];
+const FOC = { x:0, z:2 };   // Mittelpunkt für Pflanzen/Gras: das aktive Fahrzeug
+const COMBINES = {
+  std:   { name:'Standard (rot)',  color:'#b8241c', cost:0,     tank:1,   header:0,   speed:0 },
+  pro:   { name:'Pro (grün)',      color:'#2f7d32', cost:8000,  tank:1.4, header:1.5, speed:1.5 },
+  titan: { name:'Titan (gelb)',    color:'#e0a91c', cost:18000, tank:2,   header:3,   speed:3 }
+};
+const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch(e){} };
+const val = k => UP[k].vals[Math.min(S.lv[k], UP[k].vals.length-1)];
+
+// ---------- Renderer & Szene ----------
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+$('app').appendChild(renderer.domElement);
+const C = h => new THREE.Color(h).convertSRGBToLinear();
+const scene = new THREE.Scene();
+const HORIZON = new THREE.Color('#d3e6f2');
+scene.background = HORIZON.clone().convertSRGBToLinear(); scene.fog = new THREE.Fog(HORIZON.clone().convertSRGBToLinear(), 380, 2300);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 5200);
+scene.add(new THREE.HemisphereLight(C('#dcecf7'), C('#4f6b2c'), 0.75));
+const sun = new THREE.DirectionalLight(C('#fff1d6'), 1.35);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = .02;
+Object.assign(sun.shadow.camera, { left:-45, right:45, top:45, bottom:-45, near:1, far:220 });
+scene.add(sun, sun.target);
+
+// Gelände: sanfte Hügel, Hof flach, zum Horizont hin höher
+function H(x, z){
+  const yard = Math.hypot(x, z - 10), k = Math.min(1, Math.max(0, (yard - 45)/90)), kk = k*k*(3 - 2*k);
+  let h = 7*Math.sin(x*.0041 + .7)*Math.cos(z*.0037 - .3) + 3.2*Math.sin(x*.011 + z*.008 + 1.3) + 1.2*Math.sin(x*.031 - z*.023);
+  h *= 1 + Math.max(0, (Math.hypot(x, z) - 1150)/380);
+  return h*kk;
+}
+function displace(geo, ox, oz, add){ const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, H(p.getX(i) + ox, p.getZ(i) + oz) + add); geo.computeVertexNormals(); }
+
+// Himmel
+const SKY_R = 2400;
+const skyGeo = new THREE.SphereGeometry(SKY_R, 32, 16), skyCols = [], top = new THREE.Color('#2f78cf');
+for (let i = 0, p = skyGeo.attributes.position; i < p.count; i++){
+  const k = Math.max(0, p.getY(i) / SKY_R); const c = HORIZON.clone().lerp(top, Math.pow(k, .5)).convertSRGBToLinear(); skyCols.push(c.r, c.g, c.b);
+}
+skyGeo.setAttribute('color', new THREE.Float32BufferAttribute(skyCols, 3));
+const sky = new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.BackSide, fog:false, depthWrite:false }));
+scene.add(sky);
+try {
+  const pmrem = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene();
+  envScene.add(new THREE.Mesh(skyGeo, sky.material));
+  const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(60, 12, 8), new THREE.MeshBasicMaterial({ color:new THREE.Color(6, 5.5, 4.5) }));
+  sunDisc.position.set(600, 850, 360); envScene.add(sunDisc);
+  const lowGround = new THREE.Mesh(new THREE.CircleGeometry(2300, 24), new THREE.MeshBasicMaterial({ color:C('#4f6b2c') })); lowGround.rotation.x = -Math.PI/2; lowGround.position.y = -5; envScene.add(lowGround);
+  scene.environment = pmrem.fromScene(envScene, .04, .1, 5000).texture;
+} catch(e){}
+
+function canvasTex(w, h, fn, rx, ry){
+  const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+  if (rx){ t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry || rx); }
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4); return t;
+}
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+function hh(n){ n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3) | 0; n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); n ^= n >>> 15; return (n >>> 0) / 4294967296; }
+
+// Wiese (Gelände mit Farbflecken)
+const groundTex = canvasTex(256, 256, (g) => {
+  g.fillStyle = '#6a9a3e'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 9000; i++){ const h = 80 + rnd()*25, s = 40 + rnd()*20, l = 30 + rnd()*20; g.fillStyle = `hsla(${h},${s}%,${l}%,.5)`; g.fillRect(rnd()*256, rnd()*256, 1, 2 + rnd()*3); }
+}, 1400);
+const groundGeo = new THREE.PlaneGeometry(4800, 4800, 340, 340); groundGeo.rotateX(-Math.PI/2); displace(groundGeo, 0, 0, 0);
+{ const p = groundGeo.attributes.position, cols = [], a = C('#d2e6b0'), b = C('#a9c98a'), d = C('#ffffff');
+  for (let i = 0; i < p.count; i++){ const x = p.getX(i), z = p.getZ(i), n = .5 + .25*Math.sin(x*.013 + z*.007) + .25*Math.sin(x*.004 - z*.011 + 2);
+    const c = d.clone().lerp(n > .5 ? a : b, Math.abs(n - .5)*1.6); cols.push(c.r, c.g, c.b); }
+  groundGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); }
+const ground = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ map:groundTex, vertexColors:true }));
+ground.receiveShadow = true; scene.add(ground);
+
+// Feldwege
+const gravelTex = canvasTex(128, 128, (g) => {
+  g.fillStyle = '#a39478'; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 1800; i++){ const l = 40 + rnd()*30; g.fillStyle = `hsla(35,18%,${l}%,.6)`; g.fillRect(rnd()*128, rnd()*128, 2, 2); }
+  g.fillStyle = 'rgba(90,120,50,.55)'; g.fillRect(58, 0, 12, 128);
+}, 1);
+function path(x1, z1, x2, z2, w){
+  const len = Math.hypot(x2-x1, z2-z1), t = gravelTex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, len/5);
+  const geo = new THREE.PlaneGeometry(w, len, 2, Math.ceil(len/4)); geo.rotateX(-Math.PI/2); geo.rotateY(Math.atan2(x2-x1, z2-z1) + Math.PI);
+  const cx = (x1+x2)/2, cz = (z1+z2)/2; displace(geo, cx, cz, .06);
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map:t })); m.position.set(cx, 0, cz); m.receiveShadow = true; scene.add(m);
+}
+// Wegenetz (2 × 2 km): Hof in der Mitte, Feldwege im Raster
+const PATHS = [
+  [-1030, -9, 1030, -9, 6], [-1030, 27, 1030, 27, 6], [0, -1030, 0, -12, 6], [0, 30, 0, 530, 6],
+  [-520, -1030, -520, 530, 6], [520, -1030, 520, 530, 6], [-1030, -520, 1030, -520, 6], [-1030, 530, 1030, 530, 6], [-26, 10, 26, 10, 5]
+];
+for (const p of PATHS) path(...p);
+function segDist(x, z, x1, z1, x2, z2){ const dx = x2 - x1, dz = z2 - z1, l = dx*dx + dz*dz, t = Math.max(0, Math.min(1, ((x - x1)*dx + (z - z1)*dz)/l)); return Math.hypot(x - x1 - t*dx, z - z1 - t*dz); }
+const nearPath = (x, z, m) => PATHS.some(([a, b, c, d, w]) => segDist(x, z, a, b, c, d) < w/2 + m);
+
+// Wolken (Schleier und Haufen)
+const cirrusTex = canvasTex(512, 128, (g) => {
+  g.filter = 'blur(6px)';
+  for (let i = 0; i < 40; i++){ g.strokeStyle = `rgba(255,255,255,${.15 + rnd()*.35})`; g.lineWidth = 2 + rnd()*7; g.beginPath(); const y = 30 + rnd()*70; g.moveTo(rnd()*120, y); g.bezierCurveTo(150, y - 20 + rnd()*40, 330, y - 20 + rnd()*40, 380 + rnd()*130, y + rnd()*20 - 10); g.stroke(); }
+});
+const cumTex = canvasTex(256, 256, (g) => {
+  g.filter = 'blur(10px)';
+  for (let i = 0; i < 18; i++){ const r = 30 + rnd()*45, x = 50 + rnd()*156, y = 100 + rnd()*70 - (r - 30)*.5; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill(); }
+  g.fillStyle = 'rgba(160,175,200,.25)'; g.fillRect(0, 175, 256, 40);
+});
+const clouds = [];
+for (let i = 0; i < 26; i++){
+  const cir = i < 14, s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cir ? cirrusTex : cumTex, transparent:true, opacity: cir ? .7 : .9, fog:false, depthWrite:false }));
+  const a = rnd()*Math.PI*2, r = 600 + rnd()*1500;
+  s.position.set(Math.cos(a)*r, cir ? 600 + rnd()*300 : 320 + rnd()*160, Math.sin(a)*r);
+  s.scale.set(cir ? 1100 + rnd()*600 : 380 + rnd()*220, cir ? 240 : 230 + rnd()*90, 1); scene.add(s); clouds.push(s);
+}
+
+// ---------- Pflanzen-Geometrie ----------
+function merge(parts){
+  const pos = [], nor = [], col = [];
+  for (const { geo, color, up } of parts){
+    const g = geo.index ? geo.toNonIndexed() : geo; g.computeVertexNormals();
+    const p = g.attributes.position.array, n = g.attributes.normal.array, c = new THREE.Color(color).convertSRGBToLinear();
+    for (let i = 0; i < p.length; i += 3){ pos.push(p[i], p[i+1], p[i+2]); if (up) nor.push(0, 1, 0); else nor.push(n[i], n[i+1], n[i+2]); col.push(c.r, c.g, c.b); }
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return out;
+}
+function wheatGeo(cols){
+  const [cS, cE, cA] = cols || ['#c3a44e', '#e2bd58', '#eccf7f'];
+  const parts = [];
+  for (let k = 0; k < 7; k++){
+    const a = k*.9 + .3, rr = k ? .06 + (k%3)*.03 : 0, ox = Math.cos(a)*rr, oz = Math.sin(a)*rr, tilt = k ? .08 + (k%2)*.07 : .02, hgt = .6 + (k%4)*.035;
+    const st = new THREE.BufferGeometry(); st.setAttribute('position', new THREE.Float32BufferAttribute([-.012,0,0, .012,0,0, 0,hgt,0, .012,0,0, -.012,0,0, 0,hgt,0], 3));
+    const ear = new THREE.ConeGeometry(.03, .2, 4, 1, true); ear.rotateX(Math.PI); ear.translate(0, hgt + .1, 0);
+    const ear2 = new THREE.ConeGeometry(.03, .08, 4, 1, true); ear2.translate(0, hgt + .24, 0);
+    for (const [g, c, up] of [[st, cS, true], [ear, cE, false], [ear2, cA, false]]){ g.rotateZ(tilt); g.rotateY(a); g.translate(ox, 0, oz); parts.push({ geo:g, color:c, up }); }
+  }
+  return merge(parts);
+}
+function cornGeo(){
+  const parts = [];
+  const stalk = new THREE.CylinderGeometry(.025, .045, 2.3, 5); stalk.translate(0, 1.15, 0); parts.push({ geo:stalk, color:'#5f9338' });
+  for (let i = 0; i < 6; i++){
+    const leaf = new THREE.BoxGeometry(.85, .008, .09); leaf.translate(.42, 0, 0); leaf.rotateZ(.28 - i*.04); leaf.rotateY(i*2.4); leaf.translate(0, .45 + i*.3, 0);
+    parts.push({ geo:leaf, color: i % 2 ? '#4d8a30' : '#5c9a3a', up:true });
+  }
+  const cob = new THREE.CylinderGeometry(.055, .045, .3, 6); cob.rotateZ(.35); cob.translate(.07, 1.25, 0); parts.push({ geo:cob, color:'#c9d07a' });
+  const tassel = new THREE.ConeGeometry(.09, .4, 4); tassel.translate(0, 2.5, 0); parts.push({ geo:tassel, color:'#d9c27c' });
+  return merge(parts);
+}
+function pumpkinGeo(){
+  const body = new THREE.SphereGeometry(.38, 14, 8), p = body.attributes.position;
+  for (let i = 0; i < p.count; i++){ const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), k = 1 - .08*Math.abs(Math.cos(a*5)); p.setXYZ(i, x*k, y*.68, z*k); }
+  body.translate(0, .26, 0);
+  const stem = new THREE.CylinderGeometry(.025, .045, .16, 5); stem.rotateZ(.25); stem.translate(.02, .58, 0);
+  const parts = [{ geo:body, color:'#e0731c' }, { geo:stem, color:'#6b7a2a' }];
+  for (let k = 0; k < 6; k++){ const a = k*1.05 + .3, r = .55 + (k%2)*.2; const lf = new THREE.CylinderGeometry(.34 + (k%3)*.06, .3, .015, 7); lf.rotateZ((k%2 ? 1 : -1)*.12); lf.translate(Math.cos(a)*r, .14 + (k%3)*.05, Math.sin(a)*r); parts.push({ geo:lf, color: k%2 ? '#3f7a2e' : '#4f8c36', up:true }); }
+  return merge(parts);
+}
+const windU = { value: 0 };
+// Halme sollen von beiden Seiten gleich hell sein (sonst wirken Rückseiten schwarz)
+const backFix = sh => { sh.vertexShader = sh.vertexShader.replace('#include <lights_lambert_vertex>', '#include <lights_lambert_vertex>\n#ifdef DOUBLE_SIDED\n vLightBack = vLightFront;\n vIndirectBack = vIndirectFront;\n#endif'); };
+function swayMat(double){
+  const m = new THREE.MeshLambertMaterial({ vertexColors:true, side: double ? THREE.DoubleSide : THREE.FrontSide });
+  m.onBeforeCompile = (sh) => {
+    backFix(sh);
+    sh.uniforms.uTime = windU;
+    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float hh = max(position.y, 0.0);
+      #ifdef USE_INSTANCING
+      vec4 wp = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+      #else
+      vec4 wp = vec4(0.0);
+      #endif
+      float sw = sin(uTime*1.7 + wp.x*0.23 + wp.z*0.11) * 0.05 + sin(uTime*3.1 + wp.x*0.9) * 0.015;
+      transformed.x += sw * hh * hh; transformed.z += sw * 0.6 * hh * hh;`);
+  };
+  return m;
+}
+
+// ---------- Felder (echte Größe: Weizen ≈ 16 ha) ----------
+const NEAR_R = 30;
+// Karte 2 × 2 km: Hof bei (0, 10), 13 Felder in den Blöcken zwischen den Feldwegen
+const CROPDEF = {
+  wheat:   { cs:1.0, per:4, canopy:.82 },
+  barley:  { cs:1.0, per:4, canopy:.78 },
+  corn:    { cs:1.0, per:2, canopy:2.25 },
+  pumpkin: { cs:1.5, per:1, canopy:.12 }
+};
+const FD = (no, type, x1, z1, x2, z2, price) => ({ no, type, cx:(x1 + x2)/2, cz:(z1 + z2)/2, w:x2 - x1, d:z2 - z1, price, ...CROPDEF[type] });
+const FIELD_DEFS = [
+  FD(1,  'wheat',   -280, -265,  -20,  -35,     0),
+  FD(2,  'barley',    20, -265,  280,  -35,  3000),
+  FD(3,  'corn',    -490, -490, -290,  -35,  4000),
+  FD(4,  'pumpkin',   40,   45,  280,  275,  4500),
+  FD(5,  'wheat',   -310,   45,  -30,  295,  5000),
+  FD(6,  'wheat',    290, -490,  490,  -35,  6500),
+  FD(7,  'corn',   -1000, -495, -545,  -30,  9000),
+  FD(8,  'barley',   545, -495, 1000,  -30,  9000),
+  FD(9,  'wheat',   -500,-1000,  -25, -545, 10000),
+  FD(10, 'barley',    25,-1000,  500, -545, 10000),
+  FD(11, 'pumpkin',  550,   50,  990,  505, 12000),
+  FD(12, 'corn',    -990,   50, -550,  505, 12000),
+  FD(13, 'wheat',   -480,  560,  480, 1000, 16000)
+];
+const geos = { wheat: wheatGeo(), corn: cornGeo(), pumpkin: pumpkinGeo(), barley: wheatGeo(['#cbb76e', '#e9d88e', '#f4e8b6']) };
+const tints = {
+  wheat:   ['#ffffff','#f6ecd2','#fff4cf','#ebe0bb','#fbf2dd'].map(C),
+  barley:  ['#ffffff','#f8f2dc','#fffbe8','#efe8cc'].map(C),
+  corn:    ['#ffffff','#eef5e4','#f6f2dc','#e4eedb'].map(C),
+  pumpkin: ['#ffffff','#fff0e0','#f4dcc0'].map(C)
+};
+const grainCol = { wheat:'#e4bf57', barley:'#ead98f', corn:'#e9c84a', pumpkin:'#e8781c' };
+const soilTex = canvasTex(128, 128, (g) => {
+  g.fillStyle = '#6f4a2c'; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 1500; i++){ g.fillStyle = `hsla(28,35%,${16 + rnd()*20}%,.6)`; g.fillRect(rnd()*128, rnd()*128, 2, 2); }
+  for (let x = 0; x < 128; x += 16){ g.fillStyle = 'rgba(45,28,14,.5)'; g.fillRect(x, 0, 5, 128); }
+});
+const stubbleTex = canvasTex(128, 128, (g) => {
+  g.fillStyle = '#a58c55'; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 2500; i++){ g.fillStyle = `hsla(${38 + rnd()*10},${35 + rnd()*20}%,${40 + rnd()*25}%,.7)`; g.fillRect(rnd()*128, rnd()*128, 1, 2 + rnd()*2); }
+  for (let x = 0; x < 128; x += 8){ g.fillStyle = 'rgba(120,95,50,.35)'; g.fillRect(x, 0, 2, 128); }
+});
+// Feinstruktur für den Bestand aus der Ferne (wird mit der Feldfarbe multipliziert)
+function detailTex(kind){
+  const t = canvasTex(128, 128, (g) => {
+    g.fillStyle = 'rgb(190,190,190)'; g.fillRect(0, 0, 128, 128);
+    if (kind === 'wheat'){
+      for (let i = 0; i < 900; i++){ const v = 120 + rnd()*135 | 0; g.fillStyle = `rgb(${v},${v},${v*.95|0})`; g.beginPath(); g.ellipse(rnd()*128, rnd()*128, 1.2, 2.6, rnd()*3, 0, 6.3); g.fill(); }
+      for (let i = 0; i < 300; i++){ g.fillStyle = 'rgba(70,60,40,.5)'; g.fillRect(rnd()*128, rnd()*128, 1, 2); }
+    } else {
+      for (let i = 0; i < 500; i++){ const v = 110 + rnd()*145 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.ellipse(rnd()*128, rnd()*128, 2 + rnd()*4, 1 + rnd()*2, rnd()*3, 0, 6.3); g.fill(); }
+    }
+  }, 1);
+  t.encoding = THREE.LinearEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+function canopyMat(tex, kind, w, d, hole){
+  const m = new THREE.MeshLambertMaterial({ map:tex, alphaTest:.5 });
+  const det = detailTex(kind);
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = windU; sh.uniforms.detailMap = { value:det }; sh.uniforms.uSize = { value:new THREE.Vector2(w, d) };
+    sh.uniforms.uHole = hole.c; sh.uniforms.uHoleR = hole.r;
+    sh.vertexShader = 'varying vec2 vWXZ;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    sh.fragmentShader = 'uniform float uTime; uniform sampler2D detailMap; uniform vec2 uSize; uniform vec2 uHole; uniform float uHoleR; varying vec2 vWXZ;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      float hn = fract(sin(dot(floor(vWXZ * 1.3), vec2(12.9898, 78.233))) * 43758.5453);
+      if (distance(vWXZ, uHole) < uHoleR - 10.0 + hn * 10.0) discard;
+      vec2 wp = vUv * uSize;
+      vec3 det = texture2D(detailMap, wp * ${kind === 'wheat' ? '0.6' : '0.35'}).rgb;
+      diffuseColor.rgb *= det * ${kind === 'wheat' ? '1.02' : kind === 'corn' ? '1.1' : '1.3'};
+      float wave = sin(wp.x*0.09 + wp.y*0.05 - uTime*1.3) * sin(wp.x*0.031 - wp.y*0.02 - uTime*0.7);
+      diffuseColor.rgb *= 1.0 + wave * ${kind === 'wheat' ? '0.09' : '0.05'};`);
+  };
+  return m;
+}
+// Bestandskante am Feldrand und Büschel-Textur
+function edgeTex(kind, n){
+  const grain = GRAIN(kind), hb = kind === 'barley' ? 45 : 38, lb = kind === 'barley' ? 2 : -4;
+  return canvasTex(64, 128, (g) => {
+    g.clearRect(0, 0, 64, 128);
+    for (let i = 0; i < (grain ? n : 14); i++){
+      const x = rnd()*64, top = grain ? 6 + rnd()*16 : rnd()*10;
+      g.strokeStyle = grain ? `hsl(${hb + rnd()*8},${40 + rnd()*15}%,${44 + lb + rnd()*15}%)` : `hsl(${95 + rnd()*15},45%,${30 + rnd()*12}%)`;
+      g.lineWidth = grain ? 1.2 : 2.5; g.beginPath(); g.moveTo(x + (rnd()-.5)*4, 128); g.lineTo(x, top + 10); g.stroke();
+      if (grain){ g.fillStyle = `hsl(${hb + 2 + rnd()*6},58%,${52 + lb + rnd()*12}%)`; g.beginPath(); g.ellipse(x, top + 6, 2, 7, (rnd()-.5)*.3, 0, 6.3); g.fill();
+        if (kind === 'barley'){ g.strokeStyle = 'rgba(245,235,190,.8)'; g.lineWidth = .6; g.beginPath(); g.moveTo(x, top); g.lineTo(x + (rnd()-.5)*4, top - 8); g.stroke(); } }
+      else { g.fillStyle = `hsl(100,45%,${32 + rnd()*12}%)`; for (let k = 0; k < 4; k++){ const y = 30 + k*22 + rnd()*8, s = rnd() < .5 ? 1 : -1; g.beginPath(); g.ellipse(x + s*9, y, 11, 2.5, s*.5, 0, 6.3); g.fill(); } }
+    }
+  });
+}
+const MID_R = { wheat:110, barley:110, corn:80 };
+const patchTex = kind => GRAIN(kind) ? edgeTex(kind, 170) : edgeTex(kind, 0);
+function patchGeo(w, h){
+  const pos = [], nor = [], uv = [];
+  for (const a of [0, Math.PI/2, Math.PI/4]){
+    const c = Math.cos(a)*w/2, s = Math.sin(a)*w/2;
+    const v = [[-c, 0, -s, 0, 0], [c, 0, s, 1, 0], [c, h, s, 1, 1], [-c, 0, -s, 0, 0], [c, h, s, 1, 1], [-c, h, -s, 0, 1]];
+    for (const [x, y, z, u, t] of v){ pos.push(x, y, z); nor.push(0, 1, 0); uv.push(u, t); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return g;
+}
+function patchMat(map){
+  const m = new THREE.MeshLambertMaterial({ map, alphaTest:.5, side:THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    backFix(sh);
+    sh.uniforms.uTime = windU;
+    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float hh = max(position.y, 0.0);
+      vec4 wp = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+      float sw = sin(uTime*1.7 + wp.x*0.23 + wp.z*0.11) * 0.06 + sin(uTime*3.1 + wp.x*0.9) * 0.015;
+      transformed.x += sw * hh * hh; transformed.z += sw * 0.6 * hh * hh;`);
+  };
+  return m;
+}
+const dummy = new THREE.Object3D();
+const inRect = (x, z, cx, cz, w, d, m) => Math.abs(x - cx) < w/2 + m && Math.abs(z - cz) < d/2 + m;
+
+// Gemeinsame Pflanzen-Instanzen je Fruchtart (nah: Einzelpflanzen, mittel: Büschel)
+const TYPES = Object.keys(CROPDEF);
+const NEAR = {}, MID = {}, HOLE = {};
+for (const t of TYPES){
+  const d = CROPDEF[t], cap = Math.ceil(Math.PI*NEAR_R*NEAR_R/(d.cs*d.cs)*1.25 + 200)*d.per;
+  const mesh = new THREE.InstancedMesh(geos[t], t === 'pumpkin' ? new THREE.MeshLambertMaterial({ vertexColors:true }) : swayMat(GRAIN(t) || t === 'corn'), cap);
+  mesh.setColorAt(0, tints[t][0]); mesh.count = 0; mesh.frustumCulled = false; scene.add(mesh);
+  NEAR[t] = { mesh, cap, x:1e9, z:1e9 };
+  HOLE[t] = { c:{ value:new THREE.Vector2(1e6, 1e6) }, r:{ value: t === 'pumpkin' ? 0 : MID_R[t] - 3 } };
+  if (t !== 'pumpkin'){
+    const R = MID_R[t], mcap = Math.ceil(Math.PI*R*R/(d.cs*d.cs)*1.2 + 300);
+    const m2 = new THREE.InstancedMesh(patchGeo(d.cs*1.15, d.canopy + .12), patchMat(patchTex(t)), mcap);
+    m2.setColorAt(0, new THREE.Color(1, 1, 1)); m2.count = 0; m2.frustumCulled = false; scene.add(m2);
+    MID[t] = { mesh:m2, cap:mcap, x:1e9, z:1e9 };
+  }
+}
+const fields = FIELD_DEFS.map(def => {
+  const cols = Math.round(def.w/def.cs), rows = Math.round(def.d/def.cs), n = cols*rows;
+  const f = { ...def, cols, rows, n, state:new Uint8Array(n).fill(1), map:new Int32Array(n).fill(-1), midMap:new Int32Array(n).fill(-1), nearCells:[], midCells:[], cut:0, total:0, doneAt:0, texDirty:false, mapDirty:true,
+    cult:0, sown:0, growStart:0, growP:0, growU:{ value:0 } };
+  if (GRAIN(def.type)) for (let c = 0; c < cols; c++){ const lx = (c*def.cs) % 18; if ((lx >= 8 && lx < 9) || (lx >= 10 && lx < 11)) for (let r = 0; r < rows; r++) f.state[r*cols + c] = 2; }
+  for (let i = 0; i < n; i++) if (f.state[i] === 1) f.total++;
+  // Bestand aus der Ferne: Textur mit einem Pixel pro Zelle
+  const data = new Uint8Array(n*4);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++){
+    const ci = r*cols + c, p = ((rows - 1 - r)*cols + c)*4, q = hh(ci*3 + 11), low = .5 + .25*Math.sin(c*.05 + r*.03) + .25*Math.sin(r*.09 - c*.02);
+    let rgb;
+    if (def.type === 'wheat') rgb = [196 + low*30 + q*12, 156 + low*26 + q*10, 72 + low*20];
+    else if (def.type === 'barley') rgb = [196 + low*25 + q*10, 174 + low*20 + q*8, 104 + low*18];
+    else if (def.type === 'corn') rgb = q < .07 ? [205, 192, 125] : [62 + low*25 + q*10, 112 + low*30 + q*12, 40 + low*12];
+    else rgb = q < .035 ? [196, 112, 40] : [52 + low*22 + q*14, 98 + low*28 + q*18, 38 + q*10];
+    data[p] = rgb[0]; data[p+1] = rgb[1]; data[p+2] = rgb[2]; data[p+3] = f.state[ci] === 1 ? 255 : 0;
+  }
+  // Scharfe Zustandsschicht: 255 = Fahrgasse, 128 = Strohschwad, 0 = nichts
+  const sdata = new Uint8Array(n);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (f.state[r*cols + c] === 2) sdata[(rows - 1 - r)*cols + c] = 255;
+  const stex = new THREE.DataTexture(sdata, cols, rows, THREE.RedFormat);
+  stex.magFilter = stex.minFilter = THREE.NearestFilter; stex.generateMipmaps = false; stex.needsUpdate = true;
+  f.sdata = sdata; f.stex = stex;
+  const tex = new THREE.DataTexture(data, cols, rows, THREE.RGBAFormat);
+  tex.encoding = THREE.sRGBEncoding; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
+  tex.anisotropy = 8; tex.needsUpdate = true;
+  f.data = data; f.tex = tex;
+  const segX = Math.ceil(def.w/5), segZ = Math.ceil(def.d/5);
+  const cGeo = new THREE.PlaneGeometry(def.w, def.d, segX, segZ); cGeo.rotateX(-Math.PI/2); displace(cGeo, def.cx, def.cz, def.type === 'pumpkin' ? def.canopy : def.canopy*.8);
+  const canopy = new THREE.Mesh(cGeo, canopyMat(tex, GRAIN(def.type) ? 'wheat' : def.type, def.w, def.d, HOLE[def.type])); canopy.position.set(def.cx, 0, def.cz); canopy.receiveShadow = true; scene.add(canopy);
+  const bt = (GRAIN(def.type) ? stubbleTex : soilTex).clone(); bt.needsUpdate = true; bt.wrapS = bt.wrapT = THREE.RepeatWrapping; bt.repeat.set(def.w/3, def.d/6);
+  const bGeo = new THREE.PlaneGeometry(def.w + 2, def.d + 2, segX, segZ); bGeo.rotateX(-Math.PI/2); displace(bGeo, def.cx, def.cz, .05);
+  // Boden: unter stehendem Bestand dunkle Halmschicht (wirkt dicht und tief), sonst Stoppeln/Erde
+  const baseMat = new THREE.MeshLambertMaterial({ map:bt }), dark = def.type === 'pumpkin' ? '0.8' : def.type === 'corn' ? '0.5' : '0.42';
+  baseMat.onBeforeCompile = (sh) => {
+    sh.uniforms.cropMap = { value:tex }; sh.uniforms.stateMap = { value:stex }; sh.uniforms.uK = { value:new THREE.Vector2((def.w + 2)/def.w, (def.d + 2)/def.d) };
+    sh.uniforms.uGrow = f.growU; sh.uniforms.uDim = { value:new THREE.Vector2(def.w + 2, def.d + 2) };
+    sh.fragmentShader = 'uniform float uGrow; uniform vec2 uDim;\n' + sh.fragmentShader;
+    sh.vertexShader = 'varying vec2 vRaw;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vRaw = uv;');
+    sh.fragmentShader = 'uniform sampler2D cropMap; uniform sampler2D stateMap; uniform vec2 uK; varying vec2 vRaw;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      vec2 cu = (vRaw - 0.5) * uK + 0.5;
+      vec4 cm = texture2D(cropMap, cu);
+      float sv = texture2D(stateMap, cu).r;
+      float inF = step(0.0, cu.x) * step(cu.x, 1.0) * step(0.0, cu.y) * step(cu.y, 1.0);
+      float stand = smoothstep(0.55, 0.85, cm.a);
+      // Zustände: 255 Fahrgasse, 128 Stroh, 80 eingesät, 40 gegrubbert
+      float track = step(0.75, sv);
+      float straw = step(0.42, sv) * (1.0 - track) * (1.0 - stand);
+      float sown = step(0.25, sv) * (1.0 - step(0.42, sv));
+      float cult = step(0.1, sv) * (1.0 - step(0.25, sv));
+      vec3 soil = vec3(0.085, 0.055, 0.032) * (0.8 + 0.5 * diffuseColor.r);
+      diffuseColor.rgb = mix(diffuseColor.rgb, soil, (cult + sown) * inF);
+      float rowsPat = 0.5 + 0.5 * sin(vRaw.x * uDim.x * 25.13);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.24, 0.05) * (0.7 + 0.6 * rowsPat), sown * inF * clamp(uGrow * 1.4, 0.0, 1.0) * (0.35 + 0.65 * uGrow));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.11, 0.06) * (0.8 + 0.4 * diffuseColor.r), track * inF * 0.85);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.6, 0.47, 0.19) * (0.85 + 0.3 * diffuseColor.g), straw * inF);
+      diffuseColor.rgb = mix(diffuseColor.rgb, pow(cm.rgb, vec3(2.2)) * ${dark}, stand * inF);`);
+  };
+  const base = new THREE.Mesh(bGeo, baseMat); base.position.set(def.cx, 0, def.cz); base.receiveShadow = true; scene.add(base);
+  if (def.price){
+    const t = canvasTex(256, 128, (g) => {
+      g.fillStyle = '#7a5232'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#f6e7c8'; g.fillRect(8, 8, 240, 112);
+      g.fillStyle = '#3a2a1a'; g.font = '800 34px "Baloo 2", sans-serif'; g.textAlign = 'center';
+      g.fillText('Feld ' + def.no + ' zu kaufen', 128, 52); g.font = '700 26px "Baloo 2", sans-serif'; g.fillText('Werkstatt: ' + fmt(def.price), 128, 96);
+    });
+    const sx = def.cx + (def.cx < 0 ? 1 : -1)*(def.w/2 - 14), sz = def.cz < 10 ? def.cz + def.d/2 + 4 : def.cz - def.d/2 - 4;
+    const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map:t })); sign.scale.set(10, 5, 1); sign.position.set(sx, H(sx, sz) + 7.5, sz);
+    scene.add(sign); f.sign = sign; sign.visible = !S.owned.includes(def.no);
+  }
+  // Feldnummer-Schild an der Ecke zum Hof
+  { const t2 = canvasTex(256, 112, (g) => {
+      g.fillStyle = '#2f6b33'; g.fillRect(0, 0, 256, 112); g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.strokeRect(6, 6, 244, 100);
+      g.fillStyle = '#ffffff'; g.font = '800 44px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.fillText('Feld ' + def.no, 128, 54);
+      g.font = '700 26px "Baloo 2", sans-serif'; g.fillText(CROPS[def.type].name + ' · ' + (def.w*def.d/10000).toFixed(1).replace('.', ',') + ' ha', 128, 92); });
+    const nx = def.cx + (def.cx < 0 ? 1 : -1)*(def.w/2 + 3), nz = def.cz < 10 ? def.cz + def.d/2 + 3 : def.cz - def.d/2 - 3;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 2.4, 6), new THREE.MeshLambertMaterial({ color:'#6b4b2e' })); post.position.set(nx, H(nx, nz) + 1.2, nz); scene.add(post);
+    const ns = new THREE.Sprite(new THREE.SpriteMaterial({ map:t2 })); ns.scale.set(3.6, 1.6, 1); ns.position.set(nx, H(nx, nz) + 3.1, nz); scene.add(ns); }
+  return f;
+});
+// Wiese unter den Feldern absenken, damit sie nicht durch die Stoppeln schaut
+{ const p = groundGeo.attributes.position;
+  for (let i = 0; i < p.count; i++) if (FIELD_DEFS.some(d => inRect(p.getX(i), p.getZ(i), d.cx, d.cz, d.w, d.d, 4))) p.setY(i, p.getY(i) - 1.2);
+  p.needsUpdate = true; groundGeo.computeVertexNormals(); }
+function placePlant(f, ci, k, idx, st){
+  const c = ci % f.cols, r = (ci / f.cols) | 0, b = ci*5 + k*7919;
+  const s1 = hh(b + 1), s2 = hh(b + 2), s3 = hh(b + 3), s4 = hh(b + 4);
+  const fx = f.per > 1 ? ((k & 1) + .5)/2 + (s1 - .5)*.35 : .5 + (s1 - .5)*.3;
+  const fz = f.per > 1 ? (((k >> 1) & 1) + .5)/2 + (s2 - .5)*.35 : .5 + (s2 - .5)*.3;
+  const x = f.cx - f.w/2 + (c + fx)*f.cs, z = f.cz - f.d/2 + (r + fz)*f.cs, sc = GRAIN(f.type) ? .93 + s3*.12 : .88 + s3*.2;
+  let gx = 1, gy = 1;
+  if (st === 0){ if (f.type === 'pumpkin') gx = gy = .0001; else gy = f.type === 'corn' ? .08 : .14; }
+  else if (st === 3) gx = gy = .0001;
+  else if (st === 4){ const g = f.growP || 0; if (g < .05) gx = gy = .0001; else { gy = .08 + g*.8; gx = .5 + g*.5; } }
+  const mesh = NEAR[f.type].mesh;
+  dummy.position.set(x, H(x, z), z); dummy.rotation.set(0, s4*6.283, 0); dummy.scale.set(sc*gx, sc*gy, sc*gx); dummy.updateMatrix();
+  mesh.setMatrixAt(idx, dummy.matrix);
+  const tl = tints[f.type]; mesh.setColorAt(idx, tl[Math.floor(s1*tl.length)]);
+}
+const fieldsOf = t => fields.filter(f => f.type === t);
+const nearRect = (f, R) => FOC.x > f.cx - f.w/2 - R && FOC.x < f.cx + f.w/2 + R && FOC.z > f.cz - f.d/2 - R && FOC.z < f.cz + f.d/2 + R;
+function rebuildNear(t, force){
+  const N = NEAR[t], dx = FOC.x - N.x, dz = FOC.z - N.z;
+  if (!force && dx*dx + dz*dz < 9) return;
+  N.x = FOC.x; N.z = FOC.z;
+  let n = 0;
+  for (const f of fieldsOf(t)){
+    for (const ci of f.nearCells) f.map[ci] = -1; f.nearCells.length = 0;
+    if (!nearRect(f, NEAR_R)) continue;
+    const x0 = f.cx - f.w/2, z0 = f.cz - f.d/2, R = NEAR_R, cs = f.cs;
+    const c0 = Math.max(0, Math.floor((FOC.x - R - x0)/cs)), c1 = Math.min(f.cols - 1, Math.floor((FOC.x + R - x0)/cs));
+    const r0 = Math.max(0, Math.floor((FOC.z - R - z0)/cs)), r1 = Math.min(f.rows - 1, Math.floor((FOC.z + R - z0)/cs));
+    outer: for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++){
+      const px = x0 + (c + .5)*cs - FOC.x, pz = z0 + (r + .5)*cs - FOC.z;
+      if (px*px + pz*pz > R*R) continue;
+      const ci = r*f.cols + c, st = f.state[ci]; if (st === 2) continue;
+      if (n + f.per > N.cap) break outer;
+      f.map[ci] = n; f.nearCells.push(ci);
+      for (let k = 0; k < f.per; k++) placePlant(f, ci, k, n++, st);
+    }
+  }
+  N.mesh.count = n; N.mesh.instanceMatrix.needsUpdate = true; if (N.mesh.instanceColor) N.mesh.instanceColor.needsUpdate = true;
+}
+const patchCol = new THREE.Color();
+function placePatch(f, ci, idx){
+  const c = ci % f.cols, r = (ci / f.cols) | 0, s1 = hh(ci*7 + 5), s2 = hh(ci*7 + 6), s3 = hh(ci*7 + 8);
+  const x = f.cx - f.w/2 + (c + .5 + (s1 - .5)*.9)*f.cs, z = f.cz - f.d/2 + (r + .5 + (s2 - .5)*.9)*f.cs, k = .9 + s1*.25;
+  dummy.position.set(x, H(x, z) - .02, z); dummy.rotation.set((s1 - .5)*.2, s3*6.283, (s2 - .5)*.2); dummy.scale.set(k, .72 + hh(ci*7 + 9)*.45, k); dummy.updateMatrix();
+  const mesh = MID[f.type].mesh;
+  mesh.setMatrixAt(idx, dummy.matrix);
+  const nz = .5 + .25*Math.sin(x*.05 + z*.03) + .25*Math.sin(z*.08 - x*.02), v = .8 + .2*nz + (s3 - .5)*.08;
+  mesh.setColorAt(idx, patchCol.setRGB(v, v*(.98 + s1*.04), v*(.95 + s2*.05)));
+}
+function rebuildMid(t, force){
+  const M = MID[t]; if (!M) return;
+  const dx = FOC.x - M.x, dz = FOC.z - M.z;
+  if (!force && dx*dx + dz*dz < 100) return;
+  M.x = FOC.x; M.z = FOC.z; HOLE[t].c.value.set(FOC.x, FOC.z);
+  const R = MID_R[t];
+  let n = 0;
+  for (const f of fieldsOf(t)){
+    for (const ci of f.midCells) f.midMap[ci] = -1; f.midCells.length = 0;
+    if (!nearRect(f, R)) continue;
+    const x0 = f.cx - f.w/2, z0 = f.cz - f.d/2, cs = f.cs;
+    const c0 = Math.max(0, Math.floor((FOC.x - R - x0)/cs)), c1 = Math.min(f.cols - 1, Math.floor((FOC.x + R - x0)/cs));
+    const r0 = Math.max(0, Math.floor((FOC.z - R - z0)/cs)), r1 = Math.min(f.rows - 1, Math.floor((FOC.z + R - z0)/cs));
+    outer: for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++){
+      const px = x0 + (c + .5)*cs - FOC.x, pz = z0 + (r + .5)*cs - FOC.z, d2 = px*px + pz*pz;
+      if (d2 > R*R || d2 < 14*14) continue;
+      const ci = r*f.cols + c; if (f.state[ci] !== 1) continue;
+      if (n >= M.cap) break outer;
+      f.midMap[ci] = n; f.midCells.push(ci); placePatch(f, ci, n++);
+    }
+  }
+  M.mesh.count = n; M.mesh.instanceMatrix.needsUpdate = true; if (M.mesh.instanceColor) M.mesh.instanceColor.needsUpdate = true;
+}
+
+// ---------- Landschaft drumherum ----------
+const decoDefs = [
+  [-250,-1300, 520,300, .08,'raps'], [420,-1280, 460,300,-.12,'gerste'], [-1250,-1150, 420,380,.2,'acker'], [1300,-600, 340,520,.05,'raps'],
+  [-1380,-300, 320,560,-.1,'gerste'], [1320,380, 380,460,.15,'wiese'], [-1300,620, 400,380,-.2,'raps'], [300,1300, 600,300,0,'gerste'], [-500,1320, 420,280,.1,'acker'],
+  [1200,1150, 420,340,-.25,'raps']
+];
+const decoTex = {
+  raps:   canvasTex(64, 64, (g) => { g.fillStyle = '#e6d43c'; g.fillRect(0,0,64,64); for (let i = 0; i < 400; i++){ g.fillStyle = rnd() < .7 ? '#f2e255' : '#9fb43c'; g.fillRect(rnd()*64, rnd()*64, 2, 2); } }, 30),
+  gerste: canvasTex(64, 64, (g) => { g.fillStyle = '#8fbf4a'; g.fillRect(0,0,64,64); for (let y = 0; y < 64; y += 4){ g.fillStyle = 'rgba(70,120,40,.4)'; g.fillRect(0, y, 64, 1); } }, 30),
+  acker:  canvasTex(64, 64, (g) => { g.fillStyle = '#7a5434'; g.fillRect(0,0,64,64); for (let y = 0; y < 64; y += 4){ g.fillStyle = 'rgba(50,32,18,.5)'; g.fillRect(0, y, 64, 2); } }, 30),
+  wiese:  canvasTex(64, 64, (g) => { g.fillStyle = '#9ccc5c'; g.fillRect(0,0,64,64); for (let x = 0; x < 64; x += 16){ g.fillStyle = 'rgba(120,180,70,.5)'; g.fillRect(x, 0, 8, 64); } }, 30)
+};
+for (const [x, z, w, d, rot, kind] of decoDefs){
+  const geo = new THREE.PlaneGeometry(w, d, Math.ceil(w/10), Math.ceil(d/10)); geo.rotateX(-Math.PI/2); geo.rotateY(rot);
+  displace(geo, x, z, kind === 'raps' || kind === 'gerste' ? .5 : .08);
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map:decoTex[kind] })); m.position.set(x, 0, z); m.receiveShadow = true; scene.add(m);
+}
+// Wälder (Instanzen)
+const decid = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial(), 1600);
+const conif = new THREE.InstancedMesh((() => { const g = new THREE.ConeGeometry(1, 3, 7); g.translate(0, 1.5, 0); return g; })(), new THREE.MeshLambertMaterial(), 1800);
+let nd = 0, nc = 0;
+const leafCols = ['#3d6e2c','#4a7f33','#365f28','#58893a'].map(C), pineCols = ['#1f3f22','#284a2a','#1a3520'].map(C);
+const bands = [-2.3, -1.75, -1.1, -.35, .45, 1.15, 1.9, 2.6];
+for (const a0 of bands){
+  for (let i = 0; i < 400; i++){
+    const a = a0 + (rnd() - .5)*.42, r = 1480 + rnd()*420 + Math.sin(a*7)*80, x = Math.cos(a)*r, z = Math.sin(a)*r;
+    if (decoDefs.some(([dx, dz, w, d]) => inRect(x, z, dx, dz, w, d, 10))) continue;
+    const y = H(x, z), pine = rnd() < .55;
+    if (pine && nc < 1800){ const s = 3 + rnd()*2.5; dummy.position.set(x, y - .5, z); dummy.rotation.set(0, rnd()*6, 0); dummy.scale.set(s, s*2.6, s); dummy.updateMatrix(); conif.setMatrixAt(nc, dummy.matrix); conif.setColorAt(nc++, pineCols[(rnd()*3)|0]); }
+    else if (nd < 1600){ const s = 4 + rnd()*3; dummy.position.set(x, y + s*.9, z); dummy.rotation.set(rnd(), rnd()*6, 0); dummy.scale.set(s, s*1.2, s); dummy.updateMatrix(); decid.setMatrixAt(nd, dummy.matrix); decid.setColorAt(nd++, leafCols[(rnd()*4)|0]); }
+  }
+}
+decid.count = nd; conif.count = nc; scene.add(decid, conif);
+// Einzelbäume und Hecken nahe am Hof
+const trunkMat = new THREE.MeshLambertMaterial({ color:'#5e4127' });
+const leafMats = ['#3f7a2e','#4b8a36','#36692a','#56923c'].map(c => new THREE.MeshLambertMaterial({ color:c }));
+function tree(x, z, s){
+  const t = new THREE.Group();
+  const tr = new THREE.Mesh(new THREE.CylinderGeometry(.3, .45, 3.2, 6), trunkMat); tr.position.y = 1.6; tr.castShadow = true; t.add(tr);
+  const m = leafMats[Math.floor(rnd()*leafMats.length)];
+  for (let k = 0; k < 5; k++){ const lf = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6 + rnd()*.9, 1), m); lf.position.set((rnd()-.5)*2.2, 4 + rnd()*2, (rnd()-.5)*2.2); lf.castShadow = true; t.add(lf); }
+  t.position.set(x, H(x, z) - .1, z); t.scale.setScalar(s); t.rotation.y = rnd()*6; scene.add(t);
+}
+let placed = 0;
+for (let tries = 0; placed < 160 && tries < 8000; tries++){
+  const x = -1150 + rnd()*2300, z = -1150 + rnd()*2300;
+  if (Math.hypot(x, z - 10) < 60) continue;
+  if (FIELD_DEFS.some(d => inRect(x, z, d.cx, d.cz, d.w, d.d, 8))) continue;
+  if (nearPath(x, z, 5)) continue;
+  tree(x, z, .8 + rnd()*.6); placed++;
+}
+// Allee entlang des Hauptwegs nach Norden
+for (let z = -40; z > -500; z -= 22) for (const s of [-1, 1]){ const x = s*(9 + rnd()*1.5); tree(x, z + rnd()*4, 1 + rnd()*.25); }
+// Hecken entlang der äußeren Feldwege
+{ const bushGeo = new THREE.IcosahedronGeometry(1, 1), hedge = new THREE.InstancedMesh(bushGeo, new THREE.MeshLambertMaterial(), 2600); let nh = 0;
+  const hedgeCols = ['#3a6a2a', '#456f2e', '#2f5a24', '#4f7e35'].map(C);
+  for (const [x1, z1, x2, z2] of [[-520, -1000, -520, 520], [520, -1000, 520, 520], [-1000, -520, 1000, -520]]){
+    const len = Math.hypot(x2 - x1, z2 - z1), nx = -(z2 - z1)/len, nz = (x2 - x1)/len;
+    for (let d = 0; d < len && nh < 2600; d += 3.2){ for (const s of [-1, 1]){ if (rnd() < .18) continue;
+      const x = x1 + (x2 - x1)*d/len + nx*s*(7 + rnd()), z = z1 + (z2 - z1)*d/len + nz*s*(7 + rnd());
+      if (FIELD_DEFS.some(f => inRect(x, z, f.cx, f.cz, f.w, f.d, 1)) || nearPath(x, z, 2.5)) continue;
+      const sc = 1.3 + rnd()*1.1; dummy.position.set(x, H(x, z) + sc*.7, z); dummy.rotation.set(rnd(), rnd()*6, 0); dummy.scale.set(sc*1.2, sc, sc*1.2); dummy.updateMatrix();
+      hedge.setMatrixAt(nh, dummy.matrix); hedge.setColorAt(nh++, hedgeCols[(rnd()*4)|0]); } } }
+  hedge.count = nh; hedge.castShadow = true; hedge.receiveShadow = true; scene.add(hedge); }
+// Windräder und Strommasten
+const windmills = [];
+const white = new THREE.MeshStandardMaterial({ color:'#f4f6f8', roughness:.5 });
+function windmill(x, z){
+  const g = new THREE.Group();
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 2.4, 90, 12), white); tower.position.y = 45; g.add(tower);
+  const nac = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 8), white); nac.position.set(0, 90, 1); g.add(nac);
+  const hub = new THREE.Group(); hub.position.set(0, 90, 5.2);
+  for (let i = 0; i < 3; i++){ const b = new THREE.Mesh(new THREE.BoxGeometry(2, 38, .4), white); b.position.y = 19; const p = new THREE.Group(); p.rotation.z = i*Math.PI*2/3; p.add(b); hub.add(p); }
+  g.add(hub); g.position.set(x, H(x, z), z); g.rotation.y = .3; scene.add(g); windmills.push(hub);
+}
+windmill(-420, -1450); windmill(-120, -1520); windmill(180, -1480); windmill(480, -1560); windmill(1450, 150); windmill(1520, 480);
+const steel = new THREE.MeshStandardMaterial({ color:'#8d959e', roughness:.6, metalness:.6 });
+const tops = [];
+for (let i = 0; i < 22; i++){
+  const x = -1900 + i*180, z = -1120 - i*6 + Math.sin(i)*12, y = H(x, z);
+  const g = new THREE.Group();
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(.5, 2.6, 34, 4, 1, true), new THREE.MeshStandardMaterial({ color:'#8d959e', roughness:.6, metalness:.6, wireframe:true }));
+  mast.position.y = 17; mast.rotation.y = Math.PI/4; g.add(mast);
+  for (const [w, h] of [[14, 30], [10, 25]]){ const arm = new THREE.Mesh(new THREE.BoxGeometry(w, .5, .6), steel); arm.position.y = h; g.add(arm); }
+  g.position.set(x, y, z); scene.add(g); tops.push(new THREE.Vector3(x, y, z));
+}
+for (const off of [-7, 7, -5, 5]){
+  const pts = [];
+  for (let i = 0; i < tops.length - 1; i++){ const a = tops[i], b = tops[i+1], hgt = Math.abs(off) === 7 ? 29.7 : 24.7;
+    for (let k = 0; k <= 10; k++){ const t = k/10; pts.push(new THREE.Vector3(a.x + (b.x - a.x)*t + off*.05, a.y + (b.y - a.y)*t + hgt - Math.sin(t*Math.PI)*4, a.z + (b.z - a.z)*t + off)); } }
+  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color:'#3d434a' })));
+}
+
+// ---------- Hof: Verkaufshaus & Werkstatt ----------
+const PAD = { x:30, z:10, w:9, d:9 };
+const padTex = canvasTex(256, 256, (g) => {
+  g.fillStyle = '#9da3ab'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1500; i++){ g.fillStyle = `rgba(0,0,0,${rnd()*.08})`; g.fillRect(rnd()*256, rnd()*256, 3, 3); }
+  g.strokeStyle = '#ffd23f'; g.lineWidth = 14; g.strokeRect(10, 10, 236, 236);
+  g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(128, 60); g.lineTo(178, 120); g.lineTo(148, 120); g.lineTo(148, 170); g.lineTo(108, 170); g.lineTo(108, 120); g.lineTo(78, 120); g.closePath(); g.fill();
+  g.fillStyle = '#2b3440'; g.font = '800 34px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.fillText('VERKAUF', 128, 222);
+});
+const pad = new THREE.Mesh(new THREE.PlaneGeometry(PAD.w, PAD.d), new THREE.MeshLambertMaterial({ map:padTex }));
+pad.rotation.x = -Math.PI/2; pad.position.set(PAD.x, .07, PAD.z); pad.receiveShadow = true; scene.add(pad);
+function prismRoof(mat, y){
+  const rg = new THREE.CylinderGeometry(5.6, 5.6, 9.4, 3, 1); rg.rotateX(-Math.PI/2); rg.rotateY(Math.PI/2);
+  const roof = new THREE.Mesh(rg, mat); roof.position.y = y; roof.scale.y = .55; roof.castShadow = true; return roof;
+}
+(function barn(){
+  const g = new THREE.Group(), red = new THREE.MeshLambertMaterial({ color:'#b93a24' }), wh = new THREE.MeshLambertMaterial({ color:'#f4efe6' });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(9, 6, 8), red); body.position.y = 3; body.castShadow = body.receiveShadow = true;
+  const roof = prismRoof(new THREE.MeshLambertMaterial({ color:'#4e3328' }), 7.55);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(4, 4.5, .2), wh); door.position.set(0, 2.25, -4.05);
+  const x1 = new THREE.Mesh(new THREE.BoxGeometry(5.6, .35, .25), wh); x1.position.set(0, 2.25, -4.15); x1.rotation.z = .85;
+  const x2 = x1.clone(); x2.rotation.z = -.85;
+  g.add(body, roof, door, x1, x2); g.position.set(PAD.x + 9.5, 0, PAD.z + 1); g.rotation.y = Math.PI/2; scene.add(g);
+  const sm = new THREE.MeshStandardMaterial({ color:'#c3ccd6', roughness:.35, metalness:.8 });
+  for (const [dx, dz] of [[7, -8], [12, -8]]){
+    const silo = new THREE.Group();
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 12, 20), sm); cyl.position.y = 6; cyl.castShadow = true;
+    const dome = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.8, 20), sm); dome.position.y = 12.9;
+    silo.add(cyl, dome); silo.position.set(PAD.x + dx, 0, PAD.z + dz); scene.add(silo);
+  }
+})();
+const SHOP = { x:-30, z:10, w:9, d:9 };
+const shopTex = canvasTex(256, 256, (g) => {
+  g.fillStyle = '#9da3ab'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1500; i++){ g.fillStyle = `rgba(0,0,0,${rnd()*.08})`; g.fillRect(rnd()*256, rnd()*256, 3, 3); }
+  g.strokeStyle = '#3d8bfd'; g.lineWidth = 14; g.strokeRect(10, 10, 236, 236);
+  g.fillStyle = '#3d8bfd'; g.save(); g.translate(128, 110);
+  for (let i = 0; i < 8; i++){ g.rotate(Math.PI/4); g.fillRect(-11, -64, 22, 26); }
+  g.beginPath(); g.arc(0, 0, 46, 0, Math.PI*2); g.fill();
+  g.fillStyle = '#9da3ab'; g.beginPath(); g.arc(0, 0, 18, 0, Math.PI*2); g.fill(); g.restore();
+  g.fillStyle = '#2b3440'; g.font = '800 30px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.fillText('WERKSTATT', 128, 222);
+});
+const shopPad = new THREE.Mesh(new THREE.PlaneGeometry(SHOP.w, SHOP.d), new THREE.MeshLambertMaterial({ map:shopTex }));
+shopPad.rotation.x = -Math.PI/2; shopPad.position.set(SHOP.x, .07, SHOP.z); shopPad.receiveShadow = true; scene.add(shopPad);
+(function workshop(){
+  const g = new THREE.Group();
+  const wall = new THREE.MeshLambertMaterial({ color:'#3b78c9' }), trim = new THREE.MeshLambertMaterial({ color:'#f4efe6' });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(9, 5.5, 8), wall); body.position.y = 2.75; body.castShadow = body.receiveShadow = true;
+  const roof = prismRoof(new THREE.MeshLambertMaterial({ color:'#3f4854' }), 7.05);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(5, 4, .2), new THREE.MeshLambertMaterial({ color:'#c9d2dc' })); door.position.set(0, 2, -4.05);
+  g.add(body, roof, door);
+  for (let i = 0; i < 6; i++){ const s = new THREE.Mesh(new THREE.BoxGeometry(5, .08, .25), trim); s.position.set(0, .45 + i*.65, -4.12); g.add(s); }
+  const chim = new THREE.Mesh(new THREE.BoxGeometry(.9, 2, .9), trim); chim.position.set(2.5, 9, 2.5); chim.castShadow = true; g.add(chim);
+  g.position.set(SHOP.x - 9.5, 0, SHOP.z + 1); g.rotation.y = -Math.PI/2; scene.add(g);
+})();
+function houseSign(text, color, x, z){
+  const tex = canvasTex(256, 96, (g) => { g.fillStyle = color; g.fillRect(0, 0, 256, 96); g.fillStyle = '#ffffff'; g.font = '800 46px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 52); });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:tex })); s.scale.set(7, 2.6, 1); s.position.set(x, 12.5, z); scene.add(s);
+}
+houseSign('Verkauf', '#d8442a', PAD.x + 9.5, PAD.z + 1);
+houseSign('Werkstatt', '#3d8bfd', SHOP.x - 9.5, SHOP.z + 1);
+
+// Gras um den Hof
+(function meadow(){
+  const pos = [], nor = [], col = [], base = C('#3a7326'), tip = C('#86b84a');
+  for (let k = 0; k < 7; k++){
+    const a = k*.9 + rnd()*.4, h = .22 + rnd()*.2, w = .03, lean = .08 + rnd()*.1, ox = (rnd()-.5)*.3, oz = (rnd()-.5)*.3, ca = Math.cos(a), sa = Math.sin(a);
+    const v = [[-w, 0, 0], [w, 0, 0], [lean*.5, h, lean]];
+    for (const order of [[0,1,2],[0,2,1]]) for (const j of order){ const [x, y, z] = v[j]; pos.push(ox + x*ca - z*sa, y, oz + x*sa + z*ca); nor.push(0, 1, 0); const c = base.clone().lerp(tip, y/h); col.push(c.r, c.g, c.b); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  // Wächst überall im Umkreis von 55 m mit (auf der ganzen Karte), wird beim Fahren nachgeführt
+  const GR = 55, cap = Math.ceil(Math.PI*GR*GR*1.6);
+  const grass = new THREE.InstancedMesh(geo, swayMat(false), cap); grass.count = 0; grass.frustumCulled = false; grass.receiveShadow = true; scene.add(grass);
+  let gx0 = 1e9, gz0 = 1e9;
+  const blocked = (x, z) => FIELD_DEFS.some(d => inRect(x, z, d.cx, d.cz, d.w, d.d, .8)) || nearPath(x, z, .3) ||
+    inRect(x, z, PAD.x + 5, PAD.z, 22, 22, 0) || inRect(x, z, SHOP.x - 5, SHOP.z, 22, 22, 0);
+  window.__grass = (force) => {
+    const dx = FOC.x - gx0, dz = FOC.z - gz0; if (!force && dx*dx + dz*dz < 36) return;
+    gx0 = FOC.x; gz0 = FOC.z;
+    const nearF = FIELD_DEFS.filter(d => inRect(FOC.x, FOC.z, d.cx, d.cz, d.w, d.d, GR + 2));
+    const nearP = PATHS.filter(([a, b, c, d2, w]) => segDist(FOC.x, FOC.z, a, b, c, d2) < GR + 5);
+    let n = 0; const step = .8;
+    for (let gz = Math.floor((FOC.z - GR)/step); gz <= Math.ceil((FOC.z + GR)/step); gz++) for (let gx = Math.floor((FOC.x - GR)/step); gx <= Math.ceil((FOC.x + GR)/step); gx++){
+      const h1 = hh(gx*73856093 ^ gz*19349663), h2 = hh(gx*83492791 ^ gz*2971215073), x = (gx + h1)*step, z = (gz + h2)*step;
+      const ddx = x - FOC.x, ddz = z - FOC.z; if (ddx*ddx + ddz*ddz > GR*GR) continue;
+      if (nearF.some(d => inRect(x, z, d.cx, d.cz, d.w, d.d, .8)) || nearP.some(([a, b, c, d2, w]) => segDist(x, z, a, b, c, d2) < w/2 + .3)) continue;
+      if (inRect(x, z, PAD.x + 5, PAD.z, 22, 22, 0) || inRect(x, z, SHOP.x - 5, SHOP.z, 22, 22, 0)) continue;
+      if (n >= cap) break;
+      dummy.position.set(x, H(x, z), z); dummy.rotation.set(0, h1*6.28, 0); dummy.scale.setScalar(.75 + h2*.9); dummy.updateMatrix(); grass.setMatrixAt(n++, dummy.matrix);
+    }
+    grass.count = n; grass.instanceMatrix.needsUpdate = true;
+  };
+})();
+
+// ---------- Mähdrescher (Maße wie ein echter: ≈ 8,3 m lang, 3 m breit, 4 m hoch) ----------
+const H3 = new THREE.Group(); scene.add(H3);
+const paint = new THREE.MeshPhysicalMaterial({ color:'#b8241c', roughness:.32, metalness:.1, clearcoat:.9, clearcoatRoughness:.12 });
+const paintDark = new THREE.MeshPhysicalMaterial({ color:'#8e1a14', roughness:.4, metalness:.1, clearcoat:.6 });
+const roofWhite = new THREE.MeshPhysicalMaterial({ color:'#f1f1ee', roughness:.3, clearcoat:.8 });
+const chassis = new THREE.MeshStandardMaterial({ color:'#25292e', roughness:.7, metalness:.3 });
+const rubber = new THREE.MeshStandardMaterial({ color:'#1b1c1e', roughness:.95 });
+const rimMat = new THREE.MeshStandardMaterial({ color:'#c9cdd1', roughness:.35, metalness:.8 });
+const steelM = new THREE.MeshStandardMaterial({ color:'#a9b2bb', roughness:.3, metalness:.9 });
+const yellowM = new THREE.MeshStandardMaterial({ color:'#e7b52c', roughness:.4, metalness:.2 });
+const glassM = new THREE.MeshPhysicalMaterial({ color:'#25394a', roughness:.05, metalness:.2, transparent:true, opacity:.45, depthWrite:false });
+const lightM = new THREE.MeshStandardMaterial({ color:'#fffbe8', emissive:'#fff2c4', emissiveIntensity:1.5 });
+const tailM = new THREE.MeshStandardMaterial({ color:'#ff2a1a', emissive:'#ff2a1a', emissiveIntensity:.8 });
+const beaconM = new THREE.MeshStandardMaterial({ color:'#ff9a1a', emissive:'#ff8a00', emissiveIntensity:1, transparent:true, opacity:.9 });
+function rbox(w, h, d, r, mat){
+  const s = new THREE.Shape(), x = -w/2 + r, y = -h/2 + r;
+  s.moveTo(x, y); s.lineTo(x + w - 2*r, y); s.lineTo(x + w - 2*r, y + h - 2*r); s.lineTo(x, y + h - 2*r); s.lineTo(x, y);
+  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(.001, d - 2*r), bevelEnabled:true, bevelThickness:r, bevelSize:r, bevelSegments:3, steps:1 });
+  g.translate(0, 0, -(d - 2*r)/2); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; return m;
+}
+function add(m, x, y, z, parent = H3){ m.position.set(x, y, z); if (m.castShadow !== undefined) m.castShadow = true; parent.add(m); return m; }
+const box = (w, h, d, mat) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+const cyl = (r1, r2, h, seg, mat) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), mat);
+
+// Fahrgestell & Rumpf
+add(box(2.0, .7, 6.2, chassis), 0, 1.05, 1.1);
+add(rbox(2.7, 1.9, 5.6, .18, paint), 0, 2.35, 1.3);
+for (const s of [-1, 1]){
+  add(box(.02, .1, 5.2, roofWhite), s*1.36, 2.95, 1.3);
+  add(box(.02, .35, 5.2, chassis), s*1.36, 1.55, 1.3);
+  for (let i = 0; i < 7; i++) add(box(.03, .07, .9, chassis), s*1.36, 2.2 + i*.11, 3.3);
+  add(box(.04, .5, .8, paintDark), s*1.37, 2.3, -.4);
+}
+// Korntank mit Klappen
+add(rbox(3.0, 1.0, 2.8, .12, paint), 0, 3.8, .4);
+for (const s of [-1, 1]){ const fl = add(box(.06, .45, 2.7, steelM), s*1.62, 4.45, .4); fl.rotation.z = -s*.45; }
+for (const s of [-1, 1]){ const fl = add(box(2.9, .45, .06, steelM), 0, 4.45, .4 + s*1.47); fl.rotation.x = s*.45; }
+const grainMat = new THREE.MeshStandardMaterial({ color:'#e4bf57', roughness:.95 });
+const grain = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI*2, 0, Math.PI/2), grainMat); grain.scale.set(1.4, .05, 1.3); add(grain, 0, 4.25, .4);
+// Motorhaube, Gitter, Auspuff
+add(rbox(2.5, .9, 2.0, .15, paint), 0, 3.75, 3.0);
+for (const s of [-1, 1]) for (let i = 0; i < 6; i++) add(box(.03, .05, 1.4, chassis), s*1.26, 3.5 + i*.09, 3.0);
+const screen = add(cyl(.55, .55, .18, 24, chassis), .55, 4.28, 3.0);
+add(cyl(.45, .45, .2, 24, steelM), .55, 4.29, 3.0);
+add(cyl(.09, .09, 1.1, 10, chassis), -.8, 4.7, 3.7);
+add(cyl(.14, .1, .12, 10, chassis), -.8, 5.28, 3.7);
+// Heck: Häcksler, Streuscheiben, Warntafel, Rückleuchten
+add(box(2.3, .8, .7, chassis), 0, 1.3, 4.45);
+const spreaders = [];
+for (const s of [-1, 1]){ const d = add(cyl(.45, .45, .06, 14, steelM), s*.55, .82, 4.75); spreaders.push(d); for (let k = 0; k < 4; k++){ const fin = box(.8, .1, .04, chassis); fin.rotation.y = k*Math.PI/4; d.add(fin); } }
+const warnTex = canvasTex(256, 64, (g) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#d8241c'; for (let x = -64; x < 300; x += 40){ g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 20, 64); g.lineTo(x + 84, 0); g.lineTo(x + 64, 0); g.closePath(); g.fill(); } });
+const warn = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .5), new THREE.MeshStandardMaterial({ map:warnTex, roughness:.5 })); add(warn, 0, 2.6, 4.12);
+for (const s of [-1, 1]){ add(box(.25, .14, .05, tailM), s*1.05, 3.0, 4.12); add(box(.18, .1, .05, new THREE.MeshStandardMaterial({ color:'#ffb020', emissive:'#ff9000', emissiveIntensity:.5 })), s*1.05, 3.18, 4.12); }
+// Kabine
+add(rbox(2.4, .5, 2.0, .1, paint), 0, 3.5, -2.0);
+add(rbox(2.2, 1.25, 1.85, .08, glassM), 0, 4.35, -2.05);
+for (const [x, z] of [[-1.08, -2.95], [1.08, -2.95], [-1.08, -1.15], [1.08, -1.15]]) add(box(.07, 1.25, .07, chassis), x, 4.35, z);
+add(rbox(2.5, .22, 2.15, .08, roofWhite), 0, 5.06, -2.05);
+for (let i = 0; i < 6; i++) add(box(.22, .1, .06, lightM), -1.0 + i*.4, 5.06, -3.14);
+for (const s of [-1, 1]) add(box(.25, .12, .06, lightM), s*.85, 3.55, -3.02);
+const beacon = add(cyl(.09, .11, .16, 12, beaconM), .85, 5.25, -1.25);
+add(box(.5, .6, .5, chassis), 0, 3.95, -1.85);
+add(cyl(.03, .03, .6, 6, chassis), 0, 4.0, -2.55).rotation.x = .5;
+for (const s of [-1, 1]){ const arm = add(box(.6, .04, .04, chassis), s*1.45, 4.8, -2.85); add(box(.06, .35, .22, chassis), s*1.75, 4.65, -2.85); }
+// Plattform, Geländer, Leiter (links)
+add(box(.55, .05, 1.8, steelM), -1.42, 3.25, -2.0);
+for (const z of [-2.85, -1.2]) add(cyl(.025, .025, .9, 6, yellowM), -1.66, 3.7, z);
+add(box(.04, .04, 1.7, yellowM), -1.66, 4.15, -2.03);
+for (const s of [-.18, .18]){ const r = add(box(.04, 3.0, .04, yellowM), -1.62, 1.85, -1.3 + s); r.rotation.x = .12; }
+for (let i = 0; i < 7; i++) add(box(.04, .03, .4, steelM), -1.62, .5 + i*.42, -1.3 - i*.05);
+// Schrägförderer
+const feeder = add(rbox(1.4, 1.0, 2.3, .08, paintDark), 0, 1.5, -3.6); feeder.rotation.x = .32;
+// Abtankrohr (eingeklappt, links oben)
+add(cyl(.32, .32, .6, 14, paint), -1.35, 4.0, 3.3);
+const auger = add(cyl(.2, .2, 6.8, 14, paint), -1.7, 4.45, -.1); auger.rotation.x = Math.PI/2;
+add(cyl(.17, .12, .7, 12, chassis), -1.7, 4.15, -3.45);
+add(box(.08, .9, .08, chassis), -1.62, 4.0, -2.9);
+// Räder (Profilreifen), hintere lenken mit
+const wheels = [], steerers = [];
+function wheel(x, y, z, r, w, steer){
+  const piv = new THREE.Group(); piv.position.set(x, y, z); H3.add(piv);
+  const outer = new THREE.Group(); outer.rotation.z = Math.PI/2; piv.add(outer);
+  const spin = new THREE.Group(); outer.add(spin);
+  const tire = cyl(r, r, w, 28, rubber); tire.castShadow = true; spin.add(tire);
+  const lugGeo = new THREE.BoxGeometry(.1, w*.48, .12);
+  for (let k = 0; k < 24; k++){ const a = k/24*Math.PI*2; for (const side of [-1, 1]){ const lug = new THREE.Mesh(lugGeo, rubber); lug.position.set(Math.cos(a + side*.07)*(r + .03), side*w*.25, Math.sin(a + side*.07)*(r + .03)); lug.rotation.y = -a + side*.35; spin.add(lug); } }
+  const rim = cyl(r*.58, r*.58, w*1.02, 20, rimMat); spin.add(rim);
+  const hub = cyl(r*.18, r*.18, w*1.08, 10, chassis); spin.add(hub);
+  for (let k = 0; k < 8; k++){ const a = k/8*Math.PI*2, b = cyl(.025, .025, w*1.1, 6, chassis); b.position.set(Math.cos(a)*r*.32, 0, Math.sin(a)*r*.32); spin.add(b); }
+  wheels.push([spin, r]); if (steer) steerers.push(piv);
+}
+for (const s of [-1, 1]) wheel(s*1.5, .95, -1.4, .95, .68, false);
+for (const s of [-1, 1]) wheel(s*1.28, .62, 3.6, .62, .45, true);
+for (const s of [-1, 1]) add(rbox(.8, .12, 1.6, .05, paint), s*1.5, 2.0, -1.4);
+// Schneidwerk (Breite nach Upgrade)
+const hdrPivot = new THREE.Group(); hdrPivot.position.set(0, 0, -5.0); H3.add(hdrPivot);
+let header = null, reel = null, augerSpin = null;
+const guardGeo = new THREE.ConeGeometry(.03, .18, 4); guardGeo.rotateX(-Math.PI/2);
+const discGeo = new THREE.CylinderGeometry(.42, .42, .03, 14); discGeo.rotateZ(Math.PI/2);
+const tineGeo = new THREE.BoxGeometry(.015, .22, .015);
+function buildHeader(){
+  if (header) hdrPivot.remove(header);
+  const W = val('header') + (COMBINES[S.combine] || COMBINES.std).header; header = new THREE.Group(); hdrPivot.add(header);
+  const sh = m => { m.castShadow = true; return m; };
+  const floor = sh(box(W, .08, 1.7, steelM)); floor.position.set(0, .32, 0); header.add(floor);
+  const back = sh(box(W, 1.1, .1, paint)); back.position.set(0, .85, .8); back.rotation.x = -.1; header.add(back);
+  const beam = sh(cyl(.1, .1, W, 10, paintDark)); beam.rotation.z = Math.PI/2; beam.position.set(0, 1.4, .75); header.add(beam);
+  for (const s of [-1, 1]){
+    const ep = sh(box(.08, 1.1, 1.9, paint)); ep.position.set(s*W/2, .8, -.05); header.add(ep);
+    const div = sh(new THREE.Mesh(new THREE.ConeGeometry(.12, 1.1, 8), yellowM)); div.rotation.x = -Math.PI/2; div.position.set(s*W/2, .38, -1.45); header.add(div);
+    const arm = sh(box(.08, .08, 1.5, paintDark)); arm.position.set(s*(W/2 - .1), 1.4, .05); arm.rotation.x = -.15; header.add(arm);
+  }
+  const bar = box(W, .06, .14, chassis); bar.position.set(0, .3, -.85); header.add(bar);
+  const nG = Math.floor(W/.2), guards = new THREE.InstancedMesh(guardGeo, steelM, nG);
+  for (let i = 0; i < nG; i++){ dummy.position.set(-W/2 + (i + .5)*W/nG, .3, -.98); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); guards.setMatrixAt(i, dummy.matrix); }
+  header.add(guards);
+  augerSpin = new THREE.Group(); augerSpin.position.set(0, .66, .35); header.add(augerSpin);
+  const tube = sh(cyl(.28, .28, W - .3, 16, yellowM)); tube.rotation.z = Math.PI/2; augerSpin.add(tube);
+  const nD = Math.floor((W - .4)/.32), discs = new THREE.InstancedMesh(discGeo, yellowM, nD);
+  for (let i = 0; i < nD; i++){ dummy.position.set(-W/2 + .3 + i*.32, 0, 0); dummy.rotation.set(i*.6, 0, .25); dummy.scale.setScalar(1); dummy.updateMatrix(); discs.setMatrixAt(i, dummy.matrix); }
+  augerSpin.add(discs);
+  reel = new THREE.Group(); reel.position.set(0, 1.4, -.55); header.add(reel);
+  const rc = cyl(.07, .07, W - .2, 8, chassis); rc.rotation.z = Math.PI/2; reel.add(rc);
+  const nSp = Math.max(2, Math.round(W/3) + 1);
+  for (let j = 0; j < nSp; j++){ const x = -W/2 + .15 + j*(W - .3)/(nSp - 1); for (let k = 0; k < 6; k++){ const a = box(.04, .72, .04, chassis); a.position.set(x, Math.cos(k*Math.PI/3)*.36, Math.sin(k*Math.PI/3)*.36); a.rotation.x = -k*Math.PI/3; reel.add(a); } }
+  const nT = Math.floor((W - .3)/.15), tines = new THREE.InstancedMesh(tineGeo, chassis, nT*6);
+  for (let k = 0; k < 6; k++){
+    const a = k*Math.PI/3, by = Math.cos(a)*.72, bz = Math.sin(a)*.72;
+    const bat = cyl(.035, .035, W - .3, 6, yellowM); bat.rotation.z = Math.PI/2; bat.position.set(0, by, bz); reel.add(bat);
+    for (let i = 0; i < nT; i++){ dummy.position.set(-W/2 + .2 + i*.15, by - Math.cos(a)*.11, bz - Math.sin(a)*.11); dummy.rotation.set(-a, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); tines.setMatrixAt(k*nT + i, dummy.matrix); }
+  }
+  reel.add(tines);
+}
+buildHeader();
+
+const car = { x:0, z:2, y:0, h:0, v:0, steer:0, load:0, cargo:{wheat:0,corn:0,pumpkin:0,barley:0} };
+// Testhilfe: #pos=x,z,richtung,zoom,drehung setzt die Startposition (für Bildkontrollen)
+const DBG = /pos=(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)(?:,(-?[\d.]+))?(?:,(-?[\d.]+))?/.exec(location.hash);
+if (DBG){ car.x = +DBG[1]; car.z = +DBG[2]; car.h = +DBG[3]; }
+
+// Partikel: Staub, Stroh
+const PG = new THREE.BoxGeometry(.12, .12, .12);
+const parts = [];
+for (let i = 0; i < 180; i++){ const m = new THREE.Mesh(PG, new THREE.MeshLambertMaterial({ color:'#e4bf57' })); m.visible = false; scene.add(m); parts.push({ m, life:0, vx:0, vy:0, vz:0 }); }
+let pIdx = 0;
+function puff(x, y, z, color, vx, vy, vz, life){
+  const p = parts[pIdx = (pIdx + 1) % parts.length];
+  p.m.material.color.set(color).convertSRGBToLinear(); p.m.position.set(x, y, z); p.m.visible = true; p.life = life;
+  p.vx = vx; p.vy = vy; p.vz = vz; p.m.scale.setScalar(.6 + Math.random()*.8);
+}
+
+// =====================================================================
+// ---------- Mähdrescher-Modelle, Markt, Aufträge, Erfolge ----------
+const COMB = () => COMBINES[S.combine] || COMBINES.std;
+const capC = () => val('tank')*COMB().tank, hdrW = () => val('header') + COMB().header, maxVC = () => val('speed') + COMB().speed;
+function applyCombine(){ paint.color.set(COMB().color).convertSRGBToLinear(); }
+const TOOLS = {
+  trailer: { name:'Kipper (Anhänger)', cost:0,    width:0, desc:'Nimmt Korn vom Mähdrescher und Strohballen auf' },
+  grubber: { name:'Grubber',           cost:1200, width:6, desc:'Lockert die Stoppeln, danach kann gesät werden' },
+  seeder:  { name:'Sämaschine',        cost:1800, width:6, desc:'Sät gegrubberte Flächen ein, das Feld wächst dann nach' },
+  baler:   { name:'Ballenpresse',      cost:2000, width:2.2, desc:'Presst Strohschwad zu Rundballen' }
+};
+const BASEP = { wheat:.8, barley:.9, corn:1.0, pumpkin:1.4 }, PH = { wheat:0, barley:1.7, corn:3.1, pumpkin:4.4 };
+const gameH = () => S.day*24 + S.tod;
+const priceF = (k, h = gameH()) => 1 + .28*Math.sin(h*.045 + PH[k]) + .1*Math.sin(h*.17 + PH[k]*2);
+const price = k => BASEP[k]*priceF(k);
+const BALE_PRICE = 45;
+const ACH = [
+  ['ernte1', 'Erste Ernte', 'Verkaufe deine erste Ernte'], ['ha10', '10 Hektar', 'Ernte insgesamt 10 ha'], ['ha100', '100 Hektar', 'Ernte insgesamt 100 ha'],
+  ['feld', 'Landbesitzer', 'Kaufe ein Feld dazu'], ['felder', 'Großbauer', 'Besitze alle 13 Felder'], ['saat', 'Neue Saat', 'Säe ein ganzes Feld ein'],
+  ['ballen1', 'Ballenpresse', 'Presse deinen ersten Strohballen'], ['ballen50', 'Strohlager', 'Presse 50 Ballen'], ['auftrag', 'Lohnunternehmer', 'Erledige einen Auftrag'],
+  ['nacht', 'Nachtschicht', 'Ernte bei Nacht'], ['markt', 'Guter Riecher', 'Verkaufe, wenn der Preis über 120 % liegt'], ['titan', 'Titan', 'Kaufe den Titan-Mähdrescher'],
+  ['reich', 'Reich', 'Verdiene insgesamt 100.000'],
+  ['chef', 'Chef', 'Stelle deinen ersten Mitarbeiter ein'], ['auto', 'Läuft von allein', 'Schalte für alle deine Felder die Automatik ein']
+];
+function unlock(id){
+  if (S.ach.includes(id)) return; const a = ACH.find(a => a[0] === id); if (!a) return;
+  S.ach.push(id); save(); toast('★ Erfolg: ' + a[1], 3.5);
+}
+function checkAch(){
+  if (S.st.ha >= 10) unlock('ha10'); if (S.st.ha >= 100) unlock('ha100');
+  if (S.owned.length > 1) unlock('feld'); if (S.owned.length >= fields.length) unlock('felder');
+  if (S.st.bales >= 1) unlock('ballen1'); if (S.st.bales >= 50) unlock('ballen50');
+  if (S.st.contracts >= 1) unlock('auftrag'); if (S.combines.includes('titan')) unlock('titan'); if (S.earned >= 100000) unlock('reich');
+}
+let offers = [];
+function makeOffers(){
+  offers = fields.filter(f => !own(f) && (!S.contract || S.contract.no !== f.no) && f.cut === 0 && !f.doneAt)
+    .sort(() => Math.random() - .5).slice(0, 3).map(f => ({ no:f.no, reward:Math.round(f.w*f.d/10000*650/50)*50 }));
+}
+const canHarvest = f => own(f) || (S.contract && S.contract.no === f.no);
+
+// ---------- Traktor mit Geräten ----------
+const TR = new THREE.Group(); scene.add(TR);
+const trPaint = new THREE.MeshPhysicalMaterial({ color:'#2f7a34', roughness:.35, metalness:.1, clearcoat:.8 });
+const trWheels = [];
+{ const P = (m, x, y, z, p = TR) => { m.position.set(x, y, z); m.castShadow = true; p.add(m); return m; };
+  P(rbox(1.3, 1.1, 2.9, .12, trPaint), 0, 1.45, -1.1);
+  P(box(1.2, .5, 2.6, chassis), 0, .85, -.6);
+  for (let i = 0; i < 6; i++) P(box(1.32, .05, .1, chassis), 0, 1.5, -2.45 + i*.12);
+  P(rbox(1.7, .5, 1.7, .08, trPaint), 0, 1.75, .65);
+  P(rbox(1.6, 1.5, 1.6, .06, glassM), 0, 2.75, .65);
+  for (const [x, z] of [[-.78, -.13], [.78, -.13], [-.78, 1.43], [.78, 1.43]]) P(box(.07, 1.5, .07, chassis), x, 2.75, z);
+  P(rbox(1.85, .16, 1.85, .06, roofWhite), 0, 3.55, .65);
+  for (const s of [-1, 1]){ P(box(.24, .1, .05, lightM), s*.45, 3.5, -.3); P(box(.2, .12, .05, lightM), s*.5, 1.6, -2.58); }
+  P(cyl(.06, .06, 1.2, 8, chassis), .5, 2.5, -1.9);
+  P(cyl(.08, .1, .12, 10, beaconM), -.6, 3.68, 1.2);
+  const wheelT = (x, y, z, r, w) => {
+    const outer = new THREE.Group(); outer.position.set(x, y, z); outer.rotation.z = Math.PI/2; TR.add(outer);
+    const spin = new THREE.Group(); outer.add(spin);
+    spin.add(cyl(r, r, w, 24, rubber)); spin.add(cyl(r*.58, r*.58, w*1.02, 16, yellowM));
+    for (let k = 0; k < 18; k++){ const a = k/18*Math.PI*2, lug = new THREE.Mesh(new THREE.BoxGeometry(.09, w*.9, .12), rubber); lug.position.set(Math.cos(a)*(r + .03), 0, Math.sin(a)*(r + .03)); lug.rotation.y = -a + .4; spin.add(lug); }
+    trWheels.push([spin, r]);
+  };
+  for (const s of [-1, 1]){ wheelT(s*1.05, .95, .9, .95, .55); wheelT(s*.88, .55, -1.95, .55, .35); P(rbox(.6, .1, 1.5, .04, trPaint), s*1.05, 1.95, .9); }
+}
+const tr = { x:-14, z:14, y:0, h:Math.PI/2, v:0, steer:0, load:0, cargo:{ wheat:0, corn:0, pumpkin:0, barley:0 }, bales:0, straw:0 };
+const TRAILER_CAP = 16000;
+// Anhängegerät (folgt der Anhängerkupplung mit Knick)
+const TL = new THREE.Group(); scene.add(TL);
+const tl = { x:tr.x + 6, z:tr.z, h:tr.h, len:3.4 };
+let tlHeap = null, tlBales = [];
+function buildTool(){
+  while (TL.children.length) TL.remove(TL.children[0]);
+  tlHeap = null; tlBales = [];
+  const P = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = true; TL.add(m); return m; };
+  const k = S.tool;
+  if (k === 'trailer'){
+    tl.len = 3.6;
+    P(box(2.5, .15, 6, chassis), 0, 1.05, .6);
+    for (const s of [-1, 1]){ P(box(.1, 1.3, 6, trPaint), s*1.2, 1.8, .6); }
+    P(box(2.5, 1.3, .1, trPaint), 0, 1.8, -2.35); P(box(2.5, 1.3, .1, trPaint), 0, 1.8, 3.55);
+    P(box(.12, .12, 1.6, chassis), 0, .9, -3.1);
+    for (const z of [1.6, 2.7]) for (const s of [-1, 1]){ const w = cyl(.55, .55, .4, 18, rubber); w.rotation.z = Math.PI/2; P(w, s*1.15, .55, z); }
+    const hm = new THREE.MeshStandardMaterial({ color:C('#e4bf57'), roughness:.95 });
+    tlHeap = P(new THREE.Mesh(new THREE.BoxGeometry(2.3, 1, 5.8), hm), 0, 1.2, .6); tlHeap.castShadow = false; tlHeap.scale.y = .01;
+    for (let i = 0; i < 12; i++){ const b = new THREE.Mesh(baleGeo, baleMat); b.rotation.z = Math.PI/2; b.position.set((i % 2 ? .62 : -.62), 1.8 + Math.floor(i/6)*1.3, -1.5 + (Math.floor(i/2) % 3)*1.9); b.visible = false; TL.add(b); tlBales.push(b); }
+  } else if (k === 'grubber'){
+    tl.len = 1.6;
+    P(box(6, .2, .2, trPaint), 0, .9, 0); P(box(.15, .15, 1.6, chassis), 0, .9, -1);
+    for (let i = 0; i < 13; i++){ const tine = new THREE.Mesh(new THREE.ConeGeometry(.06, .7, 5), steelM); tine.rotation.x = Math.PI; P(tine, -2.9 + i*.48, .45, (i % 2)*.35); }
+    for (const s of [-1, 1]){ const w = cyl(.35, .35, .25, 14, rubber); w.rotation.z = Math.PI/2; P(w, s*3.1, .35, .6); }
+  } else if (k === 'seeder'){
+    tl.len = 1.8;
+    P(rbox(6, 1.1, 1.3, .1, new THREE.MeshPhysicalMaterial({ color:C('#d4a514'), roughness:.4, clearcoat:.6 })), 0, 1.5, 0);
+    P(box(6.1, .15, .3, chassis), 0, .6, .5); P(box(.15, .15, 1.8, chassis), 0, .9, -1.2);
+    for (let i = 0; i < 24; i++) P(cyl(.025, .025, .6, 5, steelM), -2.9 + i*.25, .5, .7);
+    for (const s of [-1, 1]){ const w = cyl(.4, .4, .25, 14, rubber); w.rotation.z = Math.PI/2; P(w, s*3.1, .4, .4); }
+  } else if (k === 'baler'){
+    tl.len = 2.6;
+    P(rbox(2.2, 1.8, 2.4, .25, new THREE.MeshPhysicalMaterial({ color:C('#c9381e'), roughness:.4, clearcoat:.6 })), 0, 1.6, .4);
+    P(box(2.4, .3, .6, chassis), 0, .5, -1.1); P(box(.15, .15, 1.8, chassis), 0, .9, -1.8);
+    for (const s of [-1, 1]){ const w = cyl(.45, .45, .3, 14, rubber); w.rotation.z = Math.PI/2; P(w, s*1.2, .45, .6); }
+  }
+}
+// Strohballen
+const baleTex = canvasTex(128, 128, (g) => {
+  g.fillStyle = '#d7b665'; g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = 'rgba(150,110,40,.6)'; for (let r = 6; r < 64; r += 5){ g.lineWidth = 2; g.beginPath(); g.arc(64, 64, r, 0, 6.3); g.stroke(); }
+  for (let i = 0; i < 400; i++){ g.fillStyle = `rgba(${200 + rnd()*40},${160 + rnd()*40},70,.5)`; g.fillRect(rnd()*128, rnd()*128, 1, 3); }
+});
+const baleGeo = new THREE.CylinderGeometry(.75, .75, 1.2, 20);
+const baleMat = new THREE.MeshStandardMaterial({ map:baleTex, roughness:.95 });
+const bales = [];
+function dropBale(x, z){
+  const m = new THREE.Mesh(baleGeo, baleMat); m.rotation.z = Math.PI/2; m.rotation.y = Math.random()*3; m.position.set(x, H(x, z) + .75, z); m.castShadow = true; scene.add(m);
+  bales.push({ m, x, z }); S.st.bales++; checkAch(); toast('Strohballen gepresst (' + S.st.bales + ')', 1.6);
+}
+
+// Abtankrohr zum Ausklappen (ersetzt das starre Rohr)
+auger.visible = false;
+const augerPiv = new THREE.Group(); augerPiv.position.set(-1.4, 4.45, 2.2); H3.add(augerPiv);
+{ const tube = cyl(.2, .2, 6.8, 14, paint); tube.rotation.x = Math.PI/2; tube.position.z = -3.4; tube.castShadow = true; augerPiv.add(tube);
+  const sp = cyl(.17, .12, .7, 12, chassis); sp.position.set(0, -.35, -6.7); augerPiv.add(sp); }
+let augerOpen = 0, overloadOn = false;
+
+// ---------- Tag & Nacht, Wetter ----------
+const DAY_SKY = new THREE.Color(1, 1, 1), SUNSET = new THREE.Color(1, .62, .42), NIGHT = new THREE.Color(.06, .08, .17);
+const starsGeo = new THREE.BufferGeometry(), sp0 = [];
+for (let i = 0; i < 1500; i++){ const u = rnd()*6.28, v = Math.acos(rnd()*.95), r = 2200; sp0.push(Math.sin(v)*Math.cos(u)*r, Math.cos(v)*r, Math.sin(v)*Math.sin(u)*r); }
+starsGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp0, 3));
+const nightStars = new THREE.Points(starsGeo, new THREE.PointsMaterial({ color:0xffffff, size:1.5, sizeAttenuation:false, transparent:true, opacity:0, fog:false, depthWrite:false }));
+scene.add(nightStars);
+const hemiL = scene.children.find(o => o.isHemisphereLight);
+// Scheinwerfer
+function headlights(parent, pts){
+  const ls = [];
+  for (const [x, y, z] of pts){ const l = new THREE.SpotLight(0xfff1d0, 0, 70, .55, .5, 1.2); l.position.set(x, y, z); const tg = new THREE.Object3D(); tg.position.set(x*1.4, 0, z - 25); parent.add(l); parent.add(tg); l.target = tg; ls.push(l); }
+  return ls;
+}
+const combLights = headlights(H3, [[-.8, 5.0, -3.2], [.8, 5.0, -3.2]]);
+const trLights = headlights(TR, [[-.5, 3.45, -.3], [.5, 3.45, -.3]]);
+const W_NAMES = { sonnig:'Sonnig', wolkig:'Bewölkt', regen:'Regen' };
+let weather = 'sonnig', wet = 0, wxHour = -1;
+const rainN = 900, rainGeo = new THREE.BufferGeometry(), rainPos = new Float32Array(rainN*6);
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+const rainL = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color:'#c6d4e6', transparent:true, opacity:.5 })); rainL.frustumCulled = false; rainL.visible = false; scene.add(rainL);
+const rainD = Array.from({ length:rainN }, () => ({ x:(Math.random() - .5)*60, y:Math.random()*30, z:(Math.random() - .5)*60 }));
+// Staubwolken beim Dreschen
+const dustTex = canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.7)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+const dusts = [];
+for (let i = 0; i < 70; i++){ const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:dustTex, color:'#c8b48a', transparent:true, opacity:0, depthWrite:false })); s.visible = false; scene.add(s); dusts.push({ s, life:0 }); }
+let dI = 0;
+function dust(x, y, z){ const d = dusts[dI = (dI + 1) % dusts.length]; d.s.position.set(x, y, z); d.s.visible = true; d.life = 2.2; d.s.scale.setScalar(2); }
+
+// ---------- Geräusche (Motor, Dreschwerk, Regen) ----------
+let actx = null, soundOn = false, eng = null;
+function startSound(){
+  try {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    const master = actx.createGain(); master.gain.value = .5; master.connect(actx.destination);
+    const o = actx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 40;
+    const o2 = actx.createOscillator(); o2.type = 'square'; o2.frequency.value = 20;
+    const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380;
+    const eg = actx.createGain(); eg.gain.value = .0;
+    const og2 = actx.createGain(); og2.gain.value = .35;
+    o.connect(lp); o2.connect(og2).connect(lp); lp.connect(eg).connect(master);
+    const nb = actx.createBuffer(1, actx.sampleRate*2, actx.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1;
+    const mkNoise = (f, q) => { const s = actx.createBufferSource(); s.buffer = nb; s.loop = true; const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; const g = actx.createGain(); g.gain.value = 0; s.connect(bp).connect(g).connect(master); s.start(); return g; };
+    const thresh = mkNoise(900, .8), rainG = mkNoise(4000, .3);
+    o.start(); o2.start();
+    eng = { o, o2, eg, thresh, rainG, lp };
+  } catch(e){ soundOn = false; }
+}
+function soundTick(v, threshing){
+  if (!eng) return;
+  const sp = Math.abs(v), now = actx.currentTime;
+  eng.o.frequency.setTargetAtTime(36 + sp*5.5, now, .2); eng.o2.frequency.setTargetAtTime(18 + sp*2.7, now, .2);
+  eng.lp.frequency.setTargetAtTime(300 + sp*40, now, .2);
+  eng.eg.gain.setTargetAtTime(soundOn ? .12 + Math.min(.12, sp*.012) : 0, now, .15);
+  eng.thresh.gain.setTargetAtTime(soundOn && threshing ? .1 : 0, now, .3);
+  eng.rainG.gain.setTargetAtTime(soundOn && weather === 'regen' ? .08 : 0, now, .5);
+}
+// Silo-Platz zum Einlagern
+const SILO = { x:PAD.x + 22, z:PAD.z - 8, w:9, d:9 };
+{ const tex = canvasTex(256, 256, (g) => {
+    g.fillStyle = '#9da3ab'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1500; i++){ g.fillStyle = `rgba(0,0,0,${rnd()*.08})`; g.fillRect(rnd()*256, rnd()*256, 3, 3); }
+    g.strokeStyle = '#7fd3ff'; g.lineWidth = 14; g.strokeRect(10, 10, 236, 236);
+    g.fillStyle = '#7fd3ff'; g.fillRect(98, 60, 60, 100); g.beginPath(); g.arc(128, 60, 30, Math.PI, 0); g.fill();
+    g.fillStyle = '#2b3440'; g.font = '800 36px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.fillText('SILO', 128, 222); });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(SILO.w, SILO.d), new THREE.MeshLambertMaterial({ map:tex })); m.rotation.x = -Math.PI/2; m.position.set(SILO.x, H(SILO.x, SILO.z) + .08, SILO.z); scene.add(m); }
+
+// ---------- Feldarbeit mit Traktor-Geräten ----------
+const TOOLCODE = { grubber:[0, 3, 40], seeder:[3, 4, 80] };
+let workT = 0;
+function fieldWork(){
+  const k = S.tool; if (k === 'trailer' || Math.abs(tr.v) < .3) return;
+  const W = TOOLS[k].width, hx = tl.x + Math.sin(tl.h)*.6, hz = tl.z + Math.cos(tl.h)*.6, fx = -Math.sin(tl.h), fz = -Math.cos(tl.h), rx = Math.cos(tl.h), rz = -Math.sin(tl.h);
+  const ext = W/2 + 1;
+  for (const f of fields){
+    const x0 = f.cx - f.w/2, z0 = f.cz - f.d/2;
+    if (hx + ext < x0 || hx - ext > x0 + f.w || hz + ext < z0 || hz - ext > z0 + f.d) continue;
+    if (!own(f)){ if (lockToastT <= 0){ toast('Auf Feld ' + f.no + ' darfst du nicht arbeiten, es gehört dir nicht'); lockToastT = 4; } continue; }
+    const cs = f.cs, c0 = Math.max(0, Math.floor((hx - ext - x0)/cs)), c1 = Math.min(f.cols - 1, Math.floor((hx + ext - x0)/cs));
+    const r0 = Math.max(0, Math.floor((hz - ext - z0)/cs)), r1 = Math.min(f.rows - 1, Math.floor((hz + ext - z0)/cs));
+    let changed = 0;
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++){
+      const dx = x0 + (c + .5)*cs - hx, dz = z0 + (r + .5)*cs - hz;
+      if (Math.abs(dx*fx + dz*fz) > .9 || Math.abs(dx*rx + dz*rz) > W/2) continue;
+      const ci = r*f.cols + c, pix = (f.rows - 1 - r)*f.cols + c;
+      if (k === 'baler'){
+        if (f.sdata[pix] === 128){ f.sdata[pix] = 0; tr.straw += cs*cs; changed++; }
+        continue;
+      }
+      const [from, to, code] = TOOLCODE[k];
+      if (f.state[ci] !== from && !(k === 'grubber' && f.state[ci] === 0)) continue;
+      if (k === 'seeder' && S.money < .04*cs*cs){ if (lockToastT <= 0){ toast('Kein Geld für Saatgut'); lockToastT = 4; } continue; }
+      f.state[ci] = to; f.sdata[pix] = code; changed++;
+      if (k === 'grubber') f.cult++; else { f.sown++; S.money -= .04*cs*cs; }
+      const mi = f.map[ci]; if (mi >= 0) for (let q = 0; q < f.per; q++) placePlant(f, ci, q, mi + q, to);
+    }
+    if (changed){
+      f.texDirty = true; f.mapDirty = true; NEAR[f.type].mesh.instanceMatrix.needsUpdate = true;
+      if (k === 'seeder' && !f.growStart && f.sown >= f.total*.96){ f.growStart = gameH(); toast('Feld ' + f.no + ' ist eingesät · es wächst jetzt (etwa 3 Spielstunden)', 4); unlock('saat'); }
+    }
+  }
+  if (k === 'baler' && tr.straw >= 45){ tr.straw -= 45; dropBale(tl.x + Math.sin(tl.h)*2.2, tl.z + Math.cos(tl.h)*2.2); }
+  if (Math.random() < .3) dust(hx, H(hx, hz) + .6, hz);
+}
+// Wachstum eingesäter Felder
+let growT = 0;
+function growFields(){
+  for (const f of fields){
+    if (!f.growStart) continue;
+    const p = Math.min(1, (gameH() - f.growStart)/3);
+    if (Math.abs(p - f.growP) > .02 || p >= 1){ f.growP = p; f.growU.value = p; rebuildNear(f.type, true); }
+    if (p >= 1){
+      for (let r = 0; r < f.rows; r++) for (let c = 0; c < f.cols; c++){ const ci = r*f.cols + c, pix = (f.rows - 1 - r)*f.cols + c; if (f.state[ci] === 4 || f.state[ci] === 3 || f.state[ci] === 0){ f.state[ci] = 1; f.data[pix*4 + 3] = 255; f.sdata[pix] = 0; } }
+      f.cut = 0; f.cult = 0; f.sown = 0; f.growStart = 0; f.growP = 0; f.growU.value = 0; f.doneAt = 0;
+      f.texDirty = true; f.mapDirty = true; rebuildNear(f.type, true); rebuildMid(f.type, true);
+      toast('Feld ' + f.no + ': ' + CROPS[f.type].name + ' ist reif zur Ernte!', 4);
+    }
+  }
+}
+// Überladen vom Mähdrescher auf den Kipper
+const spoutW = () => { const lx = -1.4 - 6.7*augerOpen, lz = 2.2 - 6.7*(1 - augerOpen); return { x:car.x + Math.cos(car.h)*lx + Math.sin(car.h)*lz, z:car.z - Math.sin(car.h)*lx + Math.cos(car.h)*lz }; };
+function overload(dt){
+  const sp = { x:car.x - Math.cos(car.h)*8.1 + Math.sin(car.h)*2.2, z:car.z + Math.sin(car.h)*8.1 + Math.cos(car.h)*2.2 };
+  const near = S.tool === 'trailer' && Math.hypot(tl.x - sp.x, tl.z - sp.z) < 4.2;
+  const want = near && car.load > 0 && tr.load < TRAILER_CAP && (overloadOn || (S.helper && veh === 'combine' && car.load > capC()*.5));
+  augerOpen += ((want || (overloadOn && car.load > 0)) ? 1 : -1)*dt*.8; augerOpen = Math.max(0, Math.min(1, augerOpen));
+  augerPiv.rotation.y = augerOpen*Math.PI/2;
+  if (want && augerOpen > .95){
+    const amt = Math.min(car.load, TRAILER_CAP - tr.load, 520*dt), f = amt/car.load;
+    for (const k in car.cargo){ const m = car.cargo[k]*f; car.cargo[k] -= m; tr.cargo[k] += m; }
+    car.load -= amt; tr.load += amt; fullToast = false;
+    const s = spoutW(); for (let i = 0; i < 2; i++) puff(s.x + (Math.random() - .5)*.3, car.y + 3.6, s.z + (Math.random() - .5)*.3, '#e4bf57', (Math.random() - .5)*.4, -2, (Math.random() - .5)*.4, .7);
+    if (car.load <= 0){ overloadOn = false; toast('Abgetankt · Kipper ' + Math.round(tr.load/TRAILER_CAP*100) + ' % voll'); }
+  } else if (overloadOn && !near && car.load > 0 && lockToastT <= 0){ toast('Der Kipper muss links neben dem Abtankrohr stehen'); lockToastT = 3; }
+}
+// Helfer: Traktor mit Kipper fährt automatisch neben dem Mähdrescher
+function helperDrive(dt){
+  const fx = -Math.sin(car.h), fz = -Math.cos(car.h);
+  const tx = car.x - Math.cos(car.h)*8.1 + fx*3.8, tz = car.z + Math.sin(car.h)*8.1 + fz*3.8;
+  const dx = tx - tr.x, dz = tz - tr.z, d = Math.hypot(dx, dz);
+  let desired = Math.atan2(-dx, -dz);
+  if (d < 2.5) desired = car.h;
+  let dh = desired - tr.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+  const targetV = d < 2.5 ? car.v : Math.min(14, d*.9 + Math.abs(car.v));
+  return { thr:Math.max(-1, Math.min(1, (targetV - tr.v)*.6)), steer:Math.max(-1, Math.min(1, dh*2)), vMax:14 };
+}
+
+// ---------- Mitarbeiter: erledigen Ernte, Grubbern und Säen automatisch ----------
+const WNAMES = ['Hans', 'Lena', 'Mehmet', 'Sophie', 'Paul', 'Mia', 'Jonas', 'Emma'];
+const MAX_WORKERS = 8, WAGE = .5;   // Lohn pro Sekunde, solange gearbeitet wird
+const hireCost = () => Math.round(1500*(1 + S.workers*.6)/100)*100;
+const JOBW = { harvest:9, grubber:8, seeder:8 }, JOBNAME = { harvest:'erntet', grubber:'grubbert', seeder:'sät' };
+const workers = [];
+function workerModel(kind){
+  const src = kind === 'harvest' ? H3 : TR, m = src.clone(true);
+  const lights = []; m.traverse(o => { if (o.isLight) lights.push(o); }); lights.forEach(l => l.parent.remove(l));
+  if (kind !== 'harvest'){
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(JOBW[kind], kind === 'seeder' ? 1.1 : .35, 1.2), kind === 'seeder' ? new THREE.MeshPhysicalMaterial({ color:C('#d4a514'), roughness:.4 }) : steelM);
+    bar.position.set(0, kind === 'seeder' ? 1.3 : .7, 4.4); bar.castShadow = true; m.add(bar);
+  }
+  scene.add(m); return m;
+}
+function syncWorkers(){ while (workers.length < S.workers) workers.push({ name:WNAMES[workers.length % WNAMES.length], job:null }); }
+function needs(f){
+  if (!own(f) || f.growStart) return null;
+  if (f.doneAt === 0 && f.cut < f.total*.97) return wet > .35 ? null : 'harvest';
+  if (f.doneAt === -1 && f.sown === 0 && f.cult < f.total*.96) return 'grubber';
+  if (f.doneAt === -1 && f.sown < f.total*.96) return S.money > 200 ? 'seeder' : null;
+  return null;
+}
+function startJob(w, f, kind){
+  const W = JOBW[kind], x0 = f.cx - f.w/2, nL = Math.max(1, Math.ceil(f.w/(W*.9)));
+  w.job = kind; w.f = f; w.lane = 0; w.nL = nL; w.W = W; w.phase = 'drive';
+  w.laneX = i => nL === 1 ? f.cx : x0 + W/2 + i*(f.w - W)/(nL - 1);
+  if (!w.o){ w.o = { x:PAD.x - 8, z:PAD.z + 12, y:0, h:0, v:0 }; }
+  if (w.m) scene.remove(w.m); w.m = workerModel(kind);
+}
+function laneTarget(w){ const f = w.f, z0 = f.cz - f.d/2 - 3, z1 = f.cz + f.d/2 + 3, down = w.lane % 2 === 0; return { sx:w.laneX(w.lane), sz:down ? z1 : z0, ez:down ? z0 : z1 }; }
+// Zellen unter dem Mitarbeiter bearbeiten
+function workCells(w){
+  const f = w.f, kind = w.job, cs = f.cs, W = w.W, o = w.o, x0 = f.cx - f.w/2, z0 = f.cz - f.d/2;
+  const fx = -Math.sin(o.h), fz = -Math.cos(o.h), rx = Math.cos(o.h), rz = -Math.sin(o.h), ext = W/2 + 1;
+  const c0 = Math.max(0, Math.floor((o.x - ext - x0)/cs)), c1 = Math.min(f.cols - 1, Math.floor((o.x + ext - x0)/cs));
+  const r0 = Math.max(0, Math.floor((o.z - ext - z0)/cs)), r1 = Math.min(f.rows - 1, Math.floor((o.z + ext - z0)/cs));
+  let n = 0, earn = 0;
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++){
+    const dx = x0 + (c + .5)*cs - o.x, dz = z0 + (r + .5)*cs - o.z;
+    if (Math.abs(dx*fx + dz*fz) > 1.2 || Math.abs(dx*rx + dz*rz) > W/2) continue;
+    if (cellOp(f, r, c, kind, dx*rx + dz*rz)){ n++; if (kind === 'harvest') earn += cs*cs*price(f.type); }
+  }
+  if (n){ f.texDirty = true; f.mapDirty = true; NEAR[f.type].mesh.instanceMatrix.needsUpdate = true; if (MID[f.type]) MID[f.type].mesh.instanceMatrix.needsUpdate = true; }
+  if (earn){ S.money += earn; S.earned += earn; S.st.ha += n*cs*cs/10000; }
+}
+function cellOp(f, r, c, kind, side){
+  const ci = r*f.cols + c, pix = (f.rows - 1 - r)*f.cols + c, st = f.state[ci], cs = f.cs;
+  if (kind === 'harvest'){
+    if (st !== 1) return false;
+    f.state[ci] = 0; f.cut++; f.data[pix*4 + 3] = 0; f.sdata[pix] = GRAIN(f.type) && Math.abs(side) < .85 ? 128 : 0;
+    const mi = f.map[ci]; if (mi >= 0) for (let k = 0; k < f.per; k++) placePlant(f, ci, k, mi + k, 0);
+    if (MID[f.type] && f.midMap[ci] >= 0) MID[f.type].mesh.setMatrixAt(f.midMap[ci], ZERO);
+    return true;
+  }
+  if (kind === 'grubber'){ if (st !== 0) return false; f.state[ci] = 3; f.sdata[pix] = 40; f.cult++; }
+  else { if (st !== 3) return false; f.state[ci] = 4; f.sdata[pix] = 80; f.sown++; S.money -= .04*cs*cs; }
+  const mi = f.map[ci]; if (mi >= 0) for (let k = 0; k < f.per; k++) placePlant(f, ci, k, mi + k, f.state[ci]);
+  return true;
+}
+// Am Ende einer Arbeit die letzten Reste am Rand erledigen
+function finishJob(w){
+  const f = w.f, kind = w.job;
+  for (let r = 0; r < f.rows; r++) for (let c = 0; c < f.cols; c++){ if (cellOp(f, r, c, kind, 9) && kind === 'harvest'){ const e = f.cs*f.cs*price(f.type); S.money += e; S.earned += e; } }
+  f.texDirty = true; f.mapDirty = true; rebuildNear(f.type, true); rebuildMid(f.type, true);
+  if (kind === 'harvest'){ f.doneAt = -1; toast(w.name + ' hat Feld ' + f.no + ' abgeerntet und verkauft', 3); }
+  if (kind === 'grubber') toast(w.name + ' hat Feld ' + f.no + ' gegrubbert', 2.5);
+  if (kind === 'seeder' && !f.growStart){ f.growStart = gameH(); toast(w.name + ' hat Feld ' + f.no + ' eingesät · es wächst jetzt', 3); }
+  scene.remove(w.m); w.m = null; w.job = null; w.f = null; w.phase = null; checkAch(); save();
+}
+let assignT = 0;
+function workersTick(dt){
+  syncWorkers();
+  if ((assignT -= dt) <= 0){
+    assignT = 1;
+    for (const w of workers){
+      if (w.job) continue;
+      const f = fields.find(f => S.auto.includes(f.no) && !workers.some(o => o.f === f) && needs(f));
+      if (f) startJob(w, f, needs(f));
+    }
+  }
+  for (const w of workers){
+    if (!w.job) continue;
+    const o = w.o, sp = w.job === 'harvest' ? 9 : 10;
+    S.money -= WAGE*dt;
+    if (w.job === 'harvest' && wet > .35){ o.v = 0; continue; }
+    const L = laneTarget(w);
+    let tx, tz;
+    if (w.phase === 'drive'){ tx = L.sx; tz = L.sz; } else { tx = L.sx; tz = L.ez; }
+    const dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz);
+    if (d < 1.5){
+      if (w.phase === 'drive') w.phase = 'work';
+      else { w.lane++; w.phase = 'turn'; if (w.lane >= w.nL){ finishJob(w); continue; } }
+      if (w.phase === 'turn') w.phase = 'drive';
+      continue;
+    }
+    const want = Math.atan2(-dx, -dz); let dh = want - o.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    o.h += Math.max(-1.6*dt, Math.min(1.6*dt, dh));
+    const v = (w.phase === 'work' ? sp : 13)*(Math.abs(dh) > .6 ? .35 : 1);
+    o.v = v; o.x += -Math.sin(o.h)*v*dt; o.z += -Math.cos(o.h)*v*dt; o.y = H(o.x, o.z);
+    pose(o, w.m, 2, 1.3, true);
+    if (w.phase === 'work' && Math.abs(dh) < .25) workCells(w);
+    if (w.job === 'harvest' && Math.random() < .3) dust(o.x - Math.sin(o.h)*5, o.y + 1.5, o.z - Math.cos(o.h)*5);
+  }
+}
+const autoAll = () => S.owned.every(n => S.auto.includes(n));
+// =====================================================================
+
+// ---------- HUD ----------
+const ICONS = {
+  wheat:   '<svg viewBox="0 0 24 24" fill="#ffd23f"><rect x="11.2" y="10" width="1.6" height="12" fill="#c7e07a"/><ellipse cx="12" cy="4" rx="1.6" ry="2.6"/><ellipse cx="9.4" cy="8" rx="1.5" ry="2.4" transform="rotate(-30 9.4 8)"/><ellipse cx="14.6" cy="8" rx="1.5" ry="2.4" transform="rotate(30 14.6 8)"/><ellipse cx="9.4" cy="12.5" rx="1.5" ry="2.4" transform="rotate(-30 9.4 12.5)"/><ellipse cx="14.6" cy="12.5" rx="1.5" ry="2.4" transform="rotate(30 14.6 12.5)"/></svg>',
+  corn:    '<svg viewBox="0 0 24 24"><path d="M12 2c3 0 4 5 4 9s-1.5 8-4 8-4-4-4-8 1-9 4-9z" fill="#ffd23f"/><path d="M6 22c0-6 2-9 6-9-1 4-2 7-6 9zM18 22c0-6-2-9-6-9 1 4 2 7 6 9z" fill="#7bbf47"/></svg>',
+  pumpkin: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="9" ry="7" fill="#f28c28"/><path d="M12 7v14M7.5 8.5c-2 3-2 8 0 11M16.5 8.5c2 3 2 8 0 11" stroke="#c9631a" stroke-width="1.2" fill="none"/><rect x="11" y="3" width="2" height="5" rx="1" fill="#5fa83a"/></svg>'
+};
+ICONS.barley = ICONS.wheat.replace('fill="#ffd23f"', 'fill="#f3e6a8"');
+// Minikarte (Norden oben)
+const mini = $('mini'), mctx = mini.getContext('2d'), MAP = { x0:-1060, z0:-1060, size:2120 }, MS = mini.width/MAP.size;
+const mX = x => (x - MAP.x0)*MS, mZ = z => (z - MAP.z0)*MS;
+const STUB = { wheat:[168,148,92], barley:[182,166,112], corn:[122,92,58], pumpkin:[108,84,54] };
+let miniT = 0, mapT = 0;
+for (const f of fields){ f.mc = document.createElement('canvas'); f.mc.width = f.cols; f.mc.height = f.rows; f.mctx = f.mc.getContext('2d'); f.mimg = f.mctx.createImageData(f.cols, f.rows); }
+function updateFieldMap(f){
+  const d = f.mimg.data, src = f.data, s = STUB[f.type];
+  for (let r = 0; r < f.rows; r++){ const sr = (f.rows - 1 - r)*f.cols;
+    for (let c = 0; c < f.cols; c++){ const p = (sr + c)*4, q = (r*f.cols + c)*4;
+      if (src[p+3] > 128){ d[q] = src[p]; d[q+1] = src[p+1]; d[q+2] = src[p+2]; } else { d[q] = s[0]; d[q+1] = s[1]; d[q+2] = s[2]; } d[q+3] = 255; } }
+  f.mctx.putImageData(f.mimg, 0, 0); f.mapDirty = false;
+}
+function drawMini(){
+  if ((mapT -= .25) <= 0){ mapT = 1; for (const f of fields) if (f.mapDirty) updateFieldMap(f); }
+  const W = mini.width; mctx.fillStyle = '#5f8c3c'; mctx.fillRect(0, 0, W, W);
+  mctx.strokeStyle = '#cdbf9c'; mctx.lineWidth = 1.5; mctx.beginPath();
+  for (const [a, b, c, d] of PATHS){ mctx.moveTo(mX(a), mZ(b)); mctx.lineTo(mX(c), mZ(d)); }
+  mctx.stroke();
+  mctx.imageSmoothingEnabled = true;
+  for (const f of fields){
+    const x = mX(f.cx - f.w/2), y = mZ(f.cz - f.d/2), w = f.w*MS, h = f.d*MS;
+    mctx.drawImage(f.mc, x, y, w, h);
+    if (!own(f)){ mctx.fillStyle = 'rgba(20,25,30,.45)'; mctx.fillRect(x, y, w, h); }
+    mctx.strokeStyle = own(f) ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.35)'; mctx.lineWidth = 1; mctx.strokeRect(x + .5, y + .5, w - 1, h - 1);
+    mctx.fillStyle = '#ffffff'; mctx.font = '800 12px "Baloo 2", sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
+    mctx.fillText(String(f.no), x + w/2, y + h/2);
+  }
+  mctx.fillStyle = '#d8442a'; mctx.fillRect(mX(PAD.x + 9.5) - 3, mZ(PAD.z) - 3, 6, 6);
+  mctx.fillStyle = '#3d8bfd'; mctx.fillRect(mX(SHOP.x - 9.5) - 3, mZ(SHOP.z) - 3, 6, 6);
+  mctx.fillStyle = '#7fd3ff'; mctx.fillRect(mX(SILO.x) - 3, mZ(SILO.z) - 3, 6, 6);
+  mctx.fillStyle = '#4fd36b'; mctx.strokeStyle = '#1d2a3a'; mctx.beginPath(); mctx.arc(mX(tr.x), mZ(tr.z), 3.5, 0, 6.3); mctx.fill(); mctx.stroke();
+  for (const b of bales){ mctx.fillStyle = '#e8cf7a'; mctx.fillRect(mX(b.x) - 1, mZ(b.z) - 1, 2, 2); }
+  for (const w of workers) if (w.job && w.o){ mctx.fillStyle = '#ff9a2a'; mctx.strokeStyle = '#1d2a3a'; mctx.beginPath(); mctx.arc(mX(w.o.x), mZ(w.o.z), 3, 0, 6.3); mctx.fill(); mctx.stroke(); }
+  const a = Math.atan2(-Math.cos(car.h), -Math.sin(car.h));
+  mctx.save(); mctx.translate(mX(car.x), mZ(car.z)); mctx.rotate(a);
+  mctx.fillStyle = '#ffd23f'; mctx.strokeStyle = '#1d2a3a'; mctx.lineWidth = 1.5;
+  mctx.beginPath(); mctx.moveTo(8, 0); mctx.lineTo(-6, 5); mctx.lineTo(-3, 0); mctx.lineTo(-6, -5); mctx.closePath(); mctx.fill(); mctx.stroke(); mctx.restore();
+}
+$('fields').innerHTML = '<div class="pill chip" id="fieldPill"><span id="fpIcon"></span><b id="fpName">Hof</b><span class="pbar"><i id="fpBar"></i></span><span id="fpPct"></span></div>';
+let curField = null;
+function currentField(){
+  let best = null, bd = 60;
+  for (const f of fields){ const dx = Math.max(0, Math.abs(FOC.x - f.cx) - f.w/2), dz = Math.max(0, Math.abs(FOC.z - f.cz) - f.d/2), d = Math.hypot(dx, dz); if (d < bd){ bd = d; best = f; } }
+  return best;
+}
+let toastT = 0;
+function toast(msg, s = 2.4){ $('toast').textContent = msg; $('toast').classList.add('show'); toastT = s; }
+function hud(){
+  $('moneyV').textContent = fmt(S.money);
+  const cap = capC(), pc = Math.min(100, car.load / cap * 100);
+  const showTr = veh === 'tractor' && S.tool === 'trailer';
+  const p = showTr ? Math.min(100, tr.load/TRAILER_CAP*100) : pc;
+  $('tankFill').style.height = p + '%'; $('tankPct').textContent = Math.floor(p) + '%';
+  $('tank').classList.toggle('full', showTr ? tr.load >= TRAILER_CAP : car.load >= cap);
+  const fa = act();
+  $('kmh').textContent = Math.round(Math.abs(fa.v)*3.6);
+  const hh2 = Math.floor(S.tod), mm = Math.floor((S.tod - hh2)*60);
+  const vName = veh === 'combine' ? 'Mähdrescher ' + COMB().name : 'Traktor + ' + TOOLS[S.tool].name;
+  const extra = veh === 'tractor' && S.tool === 'trailer' ? ' · Kipper ' + Math.round(tr.load/TRAILER_CAP*100) + ' %' + (tr.bales ? ' · ' + tr.bales + ' Ballen' : '') : veh === 'tractor' && S.tool === 'baler' ? ' · Stroh ' + Math.round(tr.straw/45*100) + ' %' : '';
+  $('info').textContent = 'Tag ' + S.day + ' · ' + String(hh2).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + ' · ' + W_NAMES[weather] + (wet > .35 ? ' (nass)' : '') + ' · ' + vName + extra + (S.contract ? ' · Auftrag: Feld ' + S.contract.no : '') + (S.workers ? ' · ' + workers.filter(w => w.job).length + '/' + S.workers + ' Mitarbeiter arbeiten' : '');
+  const f = currentField();
+  if (f !== curField){ curField = f; $('fpIcon').innerHTML = f ? ICONS[f.type] : ''; }
+  if (f){
+    let pct = f.doneAt ? 100 : Math.floor(f.cut / f.total * 100), lbl = pct + ' % geerntet';
+    if (f.growStart){ pct = Math.floor(f.growP*100); lbl = 'wächst ' + pct + ' %'; }
+    else if (f.doneAt === -1 && f.sown > 0){ pct = Math.floor(f.sown/f.total*100); lbl = pct + ' % gesät'; }
+    else if (f.doneAt === -1 && f.cult > 0){ pct = Math.floor(f.cult/f.total*100); lbl = pct + ' % gegrubbert'; }
+    else if (f.doneAt === -1) lbl = 'abgeerntet';
+    $('fpName').textContent = 'Feld ' + f.no + ' · ' + CROPS[f.type].name + ' · ' + (f.w*f.d/10000).toFixed(1).replace('.', ',') + ' ha';
+    $('fpBar').style.width = pct + '%'; $('fpPct').textContent = own(f) ? lbl : (S.contract && S.contract.no === f.no ? 'Auftrag · ' + lbl : 'zu kaufen');
+    $('fieldPill').classList.toggle('locked', !own(f));
+  } else { $('fpName').textContent = 'Unterwegs'; $('fpBar').style.width = '0%'; $('fpPct').textContent = S.owned.length + ' Felder'; $('fieldPill').classList.remove('locked'); }
+  grain.scale.y = Math.max(.05, p/100*.9);
+}
+
+// ---------- Werkstatt ----------
+function renderShop(){
+  const rows = ['<b>Mähdrescher</b>'];
+  for (const k in COMBINES){
+    const c = COMBINES[k], ownC = S.combines.includes(k), on = S.combine === k;
+    rows.push(`<div class="row"><b>${c.name}</b><button class="buy" data-comb="${k}" ${on || (!ownC && S.money < c.cost) ? 'disabled' : ''}>${on ? 'Im Einsatz' : ownC ? 'Fahren' : fmt(c.cost)}</button>
+      <small>${c.tank > 1 ? 'Korntank ×' + String(c.tank).replace('.', ',') + ' · Schneidwerk +' + String(c.header).replace('.', ',') + ' m · schneller' : 'Dein erster Mähdrescher'}</small></div>`);
+  }
+  rows.push('<b style="margin-top:6px">Upgrades</b>');
+  for (const k in UP){
+    const u = UP[k], l = S.lv[k], max = l >= u.vals.length - 1;
+    rows.push(`<div class="row"><b>${u.name}</b><button class="buy" data-up="${k}" ${max || S.money < u.cost[l+1] ? 'disabled' : ''}>${max ? 'Max' : fmt(u.cost[l+1])}</button>
+      <small>${max ? u.unit(u.vals[l]) + ' · voll ausgebaut' : u.unit(u.vals[l]) + ' → ' + u.unit(u.vals[l+1])}</small></div>`);
+  }
+  rows.push('<b style="margin-top:6px">Mitarbeiter (' + S.workers + ' / ' + MAX_WORKERS + ')</b>');
+  rows.push(`<div class="row"><b>Mitarbeiter einstellen</b><button class="buy" data-hire="1" ${S.workers >= MAX_WORKERS || S.money < hireCost() ? 'disabled' : ''}>${S.workers >= MAX_WORKERS ? 'Voll' : fmt(hireCost())}</button>
+    <small>Erntet, grubbert und sät deine Felder mit Automatik selbst · Lohn ${String(WAGE).replace('.', ',')} pro Sekunde, nur während der Arbeit</small></div>`);
+  for (const w of workers) rows.push(`<div class="row"><b>${w.name}</b><small>${w.job ? JOBNAME[w.job] + ' Feld ' + w.f.no + ' (Bahn ' + (w.lane + 1) + ' von ' + w.nL + ')' : 'wartet auf Arbeit'}</small></div>`);
+  if (S.workers){
+    rows.push(`<div class="row"><b>Alles automatisch</b><button class="buy" data-autoall="1">${autoAll() ? 'Alle aus' : 'Alle an'}</button><small>Mitarbeiter kümmern sich um alle deine Felder: ernten, verkaufen, grubbern, säen</small></div>`);
+    for (const f of fields.filter(own)){ const on = S.auto.includes(f.no);
+      rows.push(`<div class="row"><b>Feld ${f.no} · ${CROPS[f.type].name}</b><button class="buy" data-auto="${f.no}" style="${on ? '' : 'background:#d7dde5;color:#1d2a3a;box-shadow:none'}">${on ? 'Automatik an' : 'Automatik aus'}</button><small>${(f.w*f.d/10000).toFixed(1).replace('.', ',')} ha</small></div>`); }
+  }
+  rows.push('<b style="margin-top:6px">Traktor-Geräte</b>');
+  for (const k in TOOLS){
+    const tt = TOOLS[k], ownT = S.tools.includes(k), on = S.tool === k;
+    rows.push(`<div class="row"><b>${tt.name}</b><button class="buy" data-tool="${k}" ${on || (!ownT && S.money < tt.cost) ? 'disabled' : ''}>${on ? 'Angehängt' : ownT ? 'Anhängen' : fmt(tt.cost)}</button><small>${tt.desc}</small></div>`);
+  }
+  rows.push('<b style="margin-top:6px">Aufträge</b>');
+  if (S.contract) rows.push(`<div class="row"><b>Laufend: Feld ${S.contract.no} ernten</b><button class="buy" data-cancel="1">Abbrechen</button><small>Lohn ${fmt(S.contract.reward)} · das Korn darfst du zusätzlich verkaufen</small></div>`);
+  else { if (!offers.length) makeOffers(); for (const o of offers){ const f = fields.find(f => f.no === o.no);
+    rows.push(`<div class="row"><b>Feld ${o.no} ernten (${CROPS[f.type].name})</b><button class="buy" data-offer="${o.no}">Annehmen</button><small>${(f.w*f.d/10000).toFixed(1).replace('.', ',')} ha · Lohn ${fmt(o.reward)} plus Erntegeld</small></div>`); } }
+  rows.push('<b style="margin-top:6px">Felder kaufen</b>');
+  for (const f of [...fields].sort((a, b) => a.price - b.price)){
+    if (!f.price) continue;
+    const o = own(f);
+    rows.push(`<div class="row"><b>Feld ${f.no} · ${CROPS[f.type].name}</b><button class="buy" data-field="${f.no}" ${o || S.money < f.price ? 'disabled' : ''}>${o ? 'Gehört dir' : fmt(f.price)}</button>
+      <small>${f.w} × ${f.d} m · ${(f.w*f.d/10000).toFixed(1).replace('.',',')} ha</small></div>`);
+  }
+  rows.push('<b style="margin-top:6px">Erfolge (' + S.ach.length + ' / ' + ACH.length + ')</b>');
+  for (const [id, n, d] of ACH){ const ok = S.ach.includes(id); rows.push(`<div class="row" style="opacity:${ok ? 1 : .5}"><b>${ok ? '★' : '☆'} ${n}</b><small>${d}</small></div>`); }
+  $('shopList').innerHTML = rows.join('');
+}
+$('shopList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.up){ const k = b.dataset.up, c = UP[k].cost[S.lv[k]+1]; if (S.money >= c){ S.money -= c; S.lv[k]++; if (k === 'header') buildHeader(); toast(UP[k].name + ' verbessert'); } }
+  if (b.dataset.field){ const f = fields.find(f => f.no === +b.dataset.field); if (f && S.money >= f.price && !own(f)){ S.money -= f.price; S.owned.push(f.no); if (f.sign) f.sign.visible = false; f.mapDirty = true; toast('Feld ' + f.no + ' gehört jetzt dir'); } }
+  if (b.dataset.comb){ const k = b.dataset.comb, c = COMBINES[k]; if (!S.combines.includes(k)){ if (S.money < c.cost) return; S.money -= c.cost; S.combines.push(k); } S.combine = k; applyCombine(); buildHeader(); toast('Mähdrescher: ' + c.name); }
+  if (b.dataset.tool){ const k = b.dataset.tool, tt = TOOLS[k]; if (!S.tools.includes(k)){ if (S.money < tt.cost) return; S.money -= tt.cost; S.tools.push(k); }
+    if (S.tool === 'trailer' && k !== 'trailer' && (tr.load > 0 || tr.bales > 0)){ toast('Erst den Kipper leeren (verkaufen oder einlagern)'); }
+    else { S.tool = k; buildTool(); toast(tt.name + ' angehängt'); } }
+  if (b.dataset.offer){ const o = offers.find(o => o.no === +b.dataset.offer); if (o){ S.contract = { no:o.no, reward:o.reward }; offers = []; toast('Auftrag angenommen: Feld ' + o.no + ' ernten'); } }
+  if (b.dataset.cancel){ S.contract = null; offers = []; toast('Auftrag abgebrochen'); }
+  if (b.dataset.hire){ const c = hireCost(); if (S.money >= c && S.workers < MAX_WORKERS){ S.money -= c; S.workers++; syncWorkers(); unlock('chef'); toast(WNAMES[(S.workers - 1) % WNAMES.length] + ' arbeitet jetzt für dich · schalte die Automatik für ein Feld ein'); } }
+  if (b.dataset.auto){ const n = +b.dataset.auto, i = S.auto.indexOf(n); if (i >= 0) S.auto.splice(i, 1); else S.auto.push(n); if (autoAll()) unlock('auto'); }
+  if (b.dataset.autoall){ if (autoAll()) S.auto = []; else { S.auto = [...S.owned]; unlock('auto'); toast('Alles läuft automatisch · lehn dich zurück'); } }
+  save(); checkAch(); const sc = $('shop').querySelector('.panel').scrollTop; renderShop(); $('shop').querySelector('.panel').scrollTop = sc; hud();
+});
+const openShop = () => { renderShop(); $('shop').hidden = false; const p = $('shop').querySelector('.panel'); p.scrollTop = 0; const first = $('shopList').querySelector('button:not([disabled])'); if (first) first.focus({ preventScroll:true }); p.scrollTop = 0; };
+const closeShop = () => { $('shop').hidden = true; };
+$('closeShop').addEventListener('click', closeShop);
+$('shop').addEventListener('click', e => { if (e.target.id === 'shop') closeShop(); });
+const toggleCam = () => { camMode = (camMode + 1) % 3; camYaw = 0; camZoom = 1; toast(['Kamera: hinten', 'Kamera: weit', 'Kamera: Kabine'][camMode], 1.4); };
+$('camBtn').addEventListener('click', toggleCam);
+// Markt
+function renderMarket(){
+  const rows = [];
+  for (const k in BASEP){
+    const pf = priceF(k), trend = priceF(k, gameH() + 1) - pf, stock = S.silo[k];
+    rows.push(`<div class="row"><b>${CROPS[k].name}: ${fmt(price(k)*1000)} je 1.000 m² <span class="trend ${trend >= 0 ? 'up1' : 'dn1'}">${trend >= 0 ? '▲' : '▼'} ${Math.round(pf*100)} %</span></b>
+      <button class="buy" data-sell="${k}" ${stock < 1 ? 'disabled' : ''}>${stock < 1 ? 'leer' : 'Verkaufen ' + fmt(stock*price(k))}</button><small>Im Silo: ${fmt(stock)} m² Ernte</small></div>`);
+  }
+  rows.push(`<div class="row"><b>Strohballen: ${BALE_PRICE} je Ballen</b><small>Mit dem Kipper aufladen und am roten Haus verkaufen</small></div>`);
+  $('mktList').innerHTML = rows.join('');
+}
+$('mktList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled || !b.dataset.sell) return;
+  const k = b.dataset.sell, sum = S.silo[k]*price(k); if (priceF(k) > 1.2) unlock('markt'); unlock('ernte1');
+  S.silo[k] = 0; payout(sum, CROPS[k].name + ' aus dem Silo verkauft'); renderMarket();
+});
+const openMarket = () => { renderMarket(); $('market').hidden = false; $('market').querySelector('.panel').scrollTop = 0; };
+$('mktBtn').addEventListener('click', openMarket);
+$('closeMkt').addEventListener('click', () => $('market').hidden = true);
+$('market').addEventListener('click', e => { if (e.target.id === 'market') $('market').hidden = true; });
+function switchVeh(){ veh = veh === 'combine' ? 'tractor' : 'combine'; toast(veh === 'combine' ? 'Du fährst den Mähdrescher' : 'Du fährst den Traktor mit ' + TOOLS[S.tool].name, 2); }
+function toggleHelper(){ S.helper = !S.helper; $('helpLbl').textContent = 'Helfer ' + (S.helper ? 'an' : 'aus'); toast(S.helper ? 'Helfer an: der Traktor fährt mit dem Kipper neben dir her' : 'Helfer aus', 2.5); save(); }
+$('vehBtn').addEventListener('click', switchVeh);
+$('helpBtn').addEventListener('click', toggleHelper);
+$('ovlBtn').addEventListener('click', () => { overloadOn = !overloadOn; });
+$('sndBtn').addEventListener('click', () => { soundOn = !soundOn; if (soundOn && !actx) startSound(); $('sndLbl').textContent = soundOn ? 'Ton an' : 'Ton aus'; });
+$('helpLbl').textContent = 'Helfer ' + (S.helper ? 'an' : 'aus');
+function toggleFS(){
+  const d = document;
+  if (d.fullscreenElement || d.webkitFullscreenElement){ (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+  const el = d.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req){ toast('Vollbild geht hier nicht'); return; }
+  try { const p = req.call(el); if (p && p.catch) p.catch(() => toast('Vollbild wurde blockiert')); } catch(e){ toast('Vollbild wurde blockiert'); }
+}
+$('fsBtn').addEventListener('click', toggleFS);
+
+// ---------- Steuerung ----------
+const keys = {};
+const KM = { KeyW:'f', ArrowUp:'f', KeyS:'b', ArrowDown:'b', KeyA:'l', ArrowLeft:'l', KeyD:'r', ArrowRight:'r' };
+addEventListener('keydown', e => {
+  if (!$('shop').hidden){ if (e.key === 'Escape') closeShop(); return; }
+  if (!$('market').hidden){ if (e.key === 'Escape' || e.code === 'KeyM') $('market').hidden = true; return; }
+  if (KM[e.code]){ keys[KM[e.code]] = true; e.preventDefault(); }
+  if (e.code === 'KeyE') toggleCam();
+  if (e.code === 'KeyF') toggleFS();
+  if (e.code === 'KeyT') switchVeh();
+  if (e.code === 'KeyH') toggleHelper();
+  if (e.code === 'KeyK') overloadOn = !overloadOn;
+  if (e.code === 'KeyM') openMarket();
+});
+addEventListener('keyup', e => { if (KM[e.code]) keys[KM[e.code]] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; joy.on = false; $('joy').hidden = true; });
+const joy = { on:false, ox:0, oy:0, x:0, y:0, id:null };
+const cvs = renderer.domElement;
+// Kamera drehen (rechte Maustaste) und zoomen (Mausrad)
+let camYaw = 0, camZoom = 1, orbit = null;
+cvs.addEventListener('contextmenu', e => e.preventDefault());
+cvs.addEventListener('wheel', e => { camZoom = Math.max(.45, Math.min(2.6, camZoom*(1 + e.deltaY*.001))); e.preventDefault(); }, { passive:false });
+cvs.addEventListener('pointerdown', e => {
+  if (e.button === 2){ orbit = { id:e.pointerId, x:e.clientX }; cvs.setPointerCapture?.(e.pointerId); return; }
+  joy.on = true; joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; joy.x = joy.y = 0;
+  const j = $('joy'); j.style.left = e.clientX + 'px'; j.style.top = e.clientY + 'px'; j.hidden = false; $('knob').style.transform = '';
+  cvs.setPointerCapture?.(e.pointerId); $('hint').hidden = true;
+});
+cvs.addEventListener('pointermove', e => {
+  if (orbit && e.pointerId === orbit.id){ camYaw -= (e.clientX - orbit.x)*.008; orbit.x = e.clientX; return; }
+  if (!joy.on || e.pointerId !== joy.id) return;
+  let dx = e.clientX - joy.ox, dy = e.clientY - joy.oy; const d = Math.hypot(dx, dy), m = 50;
+  if (d > m){ dx *= m/d; dy *= m/d; }
+  joy.x = dx/m; joy.y = dy/m; $('knob').style.transform = `translate(${dx}px,${dy}px)`;
+});
+const joyEnd = e => { if (orbit && e.pointerId === orbit.id) orbit = null; if (e.pointerId === joy.id){ joy.on = false; joy.x = joy.y = 0; $('joy').hidden = true; } };
+cvs.addEventListener('pointerup', joyEnd); cvs.addEventListener('pointercancel', joyEnd);
+
+// ---------- Spiel-Logik ----------
+let t = 0, lockToastT = 0, fullToast = false, wasInShop = false, harvesting = 0, texT = 0;
+const HOFF = 5.9;
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+function harvest(){
+  const cap = capC();
+  const fx = -Math.sin(car.h), fz = -Math.cos(car.h), rx = Math.cos(car.h), rz = -Math.sin(car.h);
+  const hx = car.x + fx*HOFF, hz = car.z + fz*HOFF, halfW = hdrW()/2, halfD = .9, ext = halfW + 1;
+  let gotType = null;
+  for (const f of fields){
+    const x0 = f.cx - f.w/2, z0 = f.cz - f.d/2;
+    if (hx + ext < x0 || hx - ext > x0 + f.w || hz + ext < z0 || hz - ext > z0 + f.d) continue;
+    if (!canHarvest(f)){ if (lockToastT <= 0){ toast('Feld ' + f.no + ' gehört dir nicht · kaufen oder Auftrag annehmen im blauen Haus'); lockToastT = 4; } continue; }
+    if (wet > .35 && f.state.length){ if (lockToastT <= 0){ toast('Zu nass zum Dreschen · warte, bis es abgetrocknet ist'); lockToastT = 4; } continue; }
+    const cs = f.cs;
+    const c0 = Math.max(0, Math.floor((hx - ext - x0)/cs)), c1 = Math.min(f.cols-1, Math.floor((hx + ext - x0)/cs));
+    const r0 = Math.max(0, Math.floor((hz - ext - z0)/cs)), r1 = Math.min(f.rows-1, Math.floor((hz + ext - z0)/cs));
+    let changed = false;
+    outer: for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++){
+      const ci = r*f.cols + c;
+      if (f.state[ci] !== 1) continue;
+      const dx = x0 + (c + .5)*cs - hx, dz = z0 + (r + .5)*cs - hz;
+      if (Math.abs(dx*fx + dz*fz) > halfD || Math.abs(dx*rx + dz*rz) > halfW) continue;
+      if (car.load >= cap){ if (!fullToast){ fullToast = true; toast('Korntank voll! Ab zum roten Verkaufshaus.', 3.5); } break outer; }
+      f.state[ci] = 0; f.cut++; changed = true; gotType = f.type;
+      const a = cs*cs; car.load += a; car.cargo[f.type] += a; S.st.ha += a/10000;
+      // Strohschwad: in der Mitte hinter dem Drescher bleibt eine Strohreihe liegen
+      const side = dx*rx + dz*rz;
+      const pix = (f.rows - 1 - r)*f.cols + c;
+      f.data[pix*4 + 3] = 0; f.sdata[pix] = GRAIN(f.type) && Math.abs(side) < .85 ? 128 : 0; f.texDirty = true;
+      const mi = f.map[ci]; if (mi >= 0) for (let k = 0; k < f.per; k++) placePlant(f, ci, k, mi + k, 0);
+      if (MID[f.type] && f.midMap[ci] >= 0){ MID[f.type].mesh.setMatrixAt(f.midMap[ci], ZERO); MID[f.type].mesh.instanceMatrix.needsUpdate = true; }
+      if (Math.random() < .06) puff(dx + hx, H(hx, hz) + .9, dz + hz, f.type === 'pumpkin' ? '#e8781c' : '#d9c27c', (Math.random()-.5)*3, 2 + Math.random()*2, (Math.random()-.5)*3, .6);
+    }
+    if (changed){
+      f.mapDirty = true;
+      NEAR[f.type].mesh.instanceMatrix.needsUpdate = true;
+      grainMat.color.set(grainCol[f.type]).convertSRGBToLinear();
+      if (!f.doneAt && f.cut >= f.total*.97){
+        if (own(f)){ f.doneAt = -1; toast('Feld ' + f.no + ' abgeerntet! Jetzt mit dem Traktor grubbern und säen.', 4.5); }
+        else { f.doneAt = t + 40; }
+        if (S.contract && S.contract.no === f.no){ S.money += S.contract.reward; S.earned += S.contract.reward; S.st.contracts++; toast('Auftrag erledigt: +' + fmt(S.contract.reward), 4); S.contract = null; save(); }
+      }
+    }
+  }
+  if (gotType){ harvesting = .3; if (S.tod < 5.5 || S.tod > 20.5) unlock('nacht'); if (Math.random() < .5) dust(hx + rx*(Math.random() - .5)*halfW*2, H(hx, hz) + 1.5, hz + rz*(Math.random() - .5)*halfW*2); checkAch(); }
+  if (harvesting > 0 && gotType !== 'pumpkin'){
+    const bx = car.x - fx*4.9, bz = car.z - fz*4.9;
+    for (let k = 0; k < 3; k++) puff(bx + rx*(Math.random()-.5)*2, car.y + 1, bz + rz*(Math.random()-.5)*2, k ? '#d8c58a' : '#c9b27a',
+      -fx*2 + rx*(Math.random()-.5)*6, .5 + Math.random(), -fz*2 + rz*(Math.random()-.5)*6, 1);
+  }
+}
+// Verkaufen am roten Haus, Einlagern am Silo (gilt für Mähdrescher und Kipper)
+const onPad = (o, P) => Math.abs(o.x - P.x) < P.w/2 + .8 && Math.abs(o.z - P.z) < P.d/2 + .8;
+function payout(sum, msg){
+  S.money += sum; S.earned += sum; save(); checkAch();
+  const p = $('pop'); p.textContent = '+' + fmt(sum); p.classList.remove('go'); void p.offsetWidth; p.classList.add('go'); toast(msg);
+}
+function sell(){
+  for (const [o, pos] of [[car, car], [tr, S.tool === 'trailer' ? tl : tr]]){
+    const hasGoods = o.load > 0 || (o === tr && o.bales > 0);
+    if (!hasGoods) continue;
+    if (onPad(pos, PAD)){
+      let sum = 0, hi = false;
+      for (const k in o.cargo){ if (o.cargo[k] > 0 && priceF(k) > 1.2) hi = true; sum += o.cargo[k]*price(k); o.cargo[k] = 0; }
+      if (o === tr && o.bales){ sum += o.bales*BALE_PRICE; o.bales = 0; }
+      o.load = 0; if (o === car) fullToast = false;
+      unlock('ernte1'); if (hi) unlock('markt');
+      payout(sum, 'Verkauft');
+    } else if (onPad(pos, SILO) && o.load > 0){
+      for (const k in o.cargo){ S.silo[k] += o.cargo[k]; o.cargo[k] = 0; }
+      o.load = 0; if (o === car) fullToast = false; save(); toast('Im Silo eingelagert · verkaufen im Markt [M]', 3);
+    }
+  }
+}
+function regrow(){
+  for (const f of fields){
+    if (f.doneAt > 0 && t >= f.doneAt){
+      for (let r = 0; r < f.rows; r++) for (let c = 0; c < f.cols; c++){ const ci = r*f.cols + c; if (f.state[ci] === 0){ f.state[ci] = 1; f.data[((f.rows - 1 - r)*f.cols + c)*4 + 3] = 255; } }
+      for (let r = 0; r < f.rows; r++) for (let c = 0; c < f.cols; c++){ const pix = (f.rows - 1 - r)*f.cols + c; if (f.state[r*f.cols + c] === 1){ f.data[pix*4 + 3] = 255; f.sdata[pix] = 0; } }
+      f.cut = 0; f.doneAt = 0; f.texDirty = true; f.mapDirty = true; rebuildNear(f.type, true); rebuildMid(f.type, true); toast(CROPS[f.type].name + ' ist nachgewachsen');
+    }
+  }
+}
+
+let veh = 'combine', camMode = 0;
+const act = () => veh === 'combine' ? car : tr;
+const V3 = new THREE.Vector3(), V4 = new THREE.Vector3();
+function driveVehicle(o, thr, steer, maxV, dt){
+  const target = thr*(thr < 0 ? maxV*.4 : maxV);
+  o.v += (target - o.v)*Math.min(1, dt*1.4);
+  o.steer += (steer - o.steer)*Math.min(1, dt*5);
+  const turn = o.steer*(o === tr ? 1.45 : 1.1)*Math.min(1, Math.abs(o.v)/2 + .2)*(o.v < -.1 ? -1 : 1);
+  o.h += turn*dt; o.x += -Math.sin(o.h)*o.v*dt; o.z += -Math.cos(o.h)*o.v*dt;
+  o.x = Math.max(-1080, Math.min(1080, o.x)); o.z = Math.max(-1080, Math.min(1080, o.z)); o.y = H(o.x, o.z);
+}
+function pose(o, M, l, w, bob){
+  const fx = -Math.sin(o.h), fz = -Math.cos(o.h), rx = Math.cos(o.h), rz = -Math.sin(o.h);
+  const pitch = Math.atan2(H(o.x + fx*l, o.z + fz*l) - H(o.x - fx*l, o.z - fz*l), 2*l);
+  const roll = Math.atan2(H(o.x + rx*w, o.z + rz*w) - H(o.x - rx*w, o.z - rz*w), 2*w);
+  M.position.set(o.x, o.y + (bob ? Math.sin(t*16)*.015*Math.min(1, Math.abs(o.v)/3) : 0), o.z); M.rotation.set(pitch, o.h, roll, 'YXZ');
+}
+function updateTool(){
+  const hx = tr.x + Math.sin(tr.h)*2.4, hz = tr.z + Math.cos(tr.h)*2.4;
+  tl.h = Math.atan2(-(hx - tl.x), -(hz - tl.z));
+  tl.x = hx + Math.sin(tl.h)*tl.len; tl.z = hz + Math.cos(tl.h)*tl.len; tl.y = H(tl.x, tl.z);
+  pose(tl, TL, 2, 1.2, false);
+  if (tlHeap){ const p = tr.load/TRAILER_CAP; tlHeap.scale.y = Math.max(.01, p*1.4); tlHeap.position.y = 1.15 + tlHeap.scale.y*.5; }
+  tlBales.forEach((b, i) => b.visible = i < tr.bales);
+}
+// Tageszeit und Wetter
+function dayNight(dt){
+  S.tod += dt/60; if (S.tod >= 24){ S.tod -= 24; S.day++; }
+  const hr = Math.floor(S.tod);
+  if (hr !== wxHour){ wxHour = hr; const r = Math.random(); weather = weather === 'regen' ? (r < .45 ? 'regen' : 'wolkig') : weather === 'wolkig' ? (r < .25 ? 'regen' : r < .6 ? 'wolkig' : 'sonnig') : (r < .2 ? 'wolkig' : 'sonnig'); }
+  wet = Math.max(0, Math.min(1, wet + (weather === 'regen' ? dt*.04 : -dt*.012)));
+  const el = Math.sin((S.tod - 6)/12*Math.PI), day = Math.max(0, Math.min(1, el*3 + .15)), dusk = Math.max(0, 1 - Math.abs(el)*5)*(S.tod < 12 ? .7 : 1);
+  const cloudy = weather === 'sonnig' ? 1 : weather === 'wolkig' ? .62 : .4;
+  const az = (S.tod - 6)/12*Math.PI;
+  const f = act();
+  sun.position.set(f.x + Math.cos(az)*120, f.y + Math.max(8, el*160), f.z + 40 + Math.sin(az)*30); sun.target.position.set(f.x, f.y, f.z);
+  sun.intensity = 1.35*day*cloudy; sun.color.setRGB(1, .9 - dusk*.25, .8 - dusk*.45);
+  if (hemiL) hemiL.intensity = (.12 + .63*day)*(.75 + .25*cloudy);
+  const tint = NIGHT.clone().lerp(DAY_SKY, day); tint.lerp(SUNSET, dusk*.6*day + dusk*.25); tint.multiplyScalar(weather === 'regen' ? .7 : weather === 'wolkig' ? .88 : 1);
+  sky.material.color.copy(tint);
+  const hz = HORIZON.clone().convertSRGBToLinear().multiply(tint); scene.background = hz; scene.fog.color.copy(hz);
+  scene.fog.near = weather === 'regen' ? 120 : 380; scene.fog.far = weather === 'regen' ? 900 : 2300;
+  renderer.toneMappingExposure = .75 + .3*day;
+  nightStars.material.opacity = Math.max(0, .9 - day*1.6)*(weather === 'sonnig' ? 1 : .3); nightStars.position.copy(camera.position);
+  for (const c of clouds) c.material.opacity = (c.material.map === cirrusTex ? .7 : .9)*(.25 + .75*day);
+  const lightsOn = day < .35 || weather === 'regen';
+  for (const l of combLights) l.intensity = lightsOn ? 3.2 : 0; for (const l of trLights) l.intensity = lightsOn ? 2.6 : 0;
+  lightM.emissiveIntensity = lightsOn ? 3 : 1.2;
+  rainL.visible = weather === 'regen';
+  if (rainL.visible){ const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+    for (let i = 0; i < rainN; i++){ const d = rainD[i]; d.y -= 24*dt; if (d.y < -8){ d.y = 22 + Math.random()*8; d.x = (Math.random() - .5)*60; d.z = (Math.random() - .5)*60; }
+      rainPos.set([cx + d.x, cy + d.y, cz + d.z, cx + d.x - .08, cy + d.y - .7, cz + d.z], i*6); }
+    rainGeo.attributes.position.needsUpdate = true; }
+}
+
+function update(dt){
+  t += dt; windU.value = t;
+  if (toastT > 0 && (toastT -= dt) <= 0) $('toast').classList.remove('show');
+  lockToastT -= dt; harvesting -= dt;
+  const shopOpen = !$('shop').hidden || !$('market').hidden;
+  let thr = (keys.f?1:0) - (keys.b?1:0) - joy.y;
+  let steer = (keys.l?1:0) - (keys.r?1:0) - joy.x;
+  if (shopOpen){ thr = 0; steer = 0; }
+  thr = Math.max(-1, Math.min(1, thr)); steer = Math.max(-1, Math.min(1, steer));
+  // Fahrzeuge
+  if (veh === 'combine'){
+    driveVehicle(car, thr, steer, maxVC(), dt);
+    if (S.helper && S.tool === 'trailer'){ const a = helperDrive(dt); driveVehicle(tr, a.thr, a.steer, a.vMax, dt); }
+    else driveVehicle(tr, 0, 0, 12, dt);
+  } else {
+    driveVehicle(tr, thr, steer, 12, dt);
+    driveVehicle(car, 0, 0, maxVC(), dt);
+  }
+  pose(car, H3, 2.5, 1.5, true); pose(tr, TR, 1.6, 1.1, true); updateTool();
+  const fx = -Math.sin(car.h), fz = -Math.cos(car.h);
+  for (const [w, r] of wheels) w.rotation.y += car.v*dt/r;
+  for (const [w, r] of trWheels) w.rotation.y += tr.v*dt/r;
+  for (const p of steerers) p.rotation.y = -car.steer*.45;
+  const fa = act(); FOC.x = fa.x; FOC.z = fa.z;
+  dayNight(dt);
+  overload(dt); fieldWork(); workersTick(dt); if ((growT -= dt) <= 0){ growT = .5; growFields(); }
+  // Ballen mit dem Kipper aufladen
+  if (S.tool === 'trailer') for (let i = bales.length - 1; i >= 0; i--){ const b = bales[i]; if (tr.bales < 12 && Math.hypot(b.x - tl.x, b.z - tl.z) < 3.4){ scene.remove(b.m); bales.splice(i, 1); tr.bales++; toast('Ballen aufgeladen (' + tr.bales + '/12)', 1.4); } }
+  soundTick(fa.v, veh === 'combine' && harvesting > 0);
+  for (const d of dusts){ if (d.life <= 0) continue; d.life -= dt; d.s.material.opacity = Math.min(.45, d.life*.25); d.s.scale.setScalar(2 + (2.2 - d.life)*2.2); d.s.position.y += dt*.6; if (d.life <= 0) d.s.visible = false; }
+  if (reel) reel.rotation.x -= dt*(1.2 + Math.abs(car.v)*.35);
+  if (augerSpin) augerSpin.rotation.x -= dt*6;
+  for (const s of spreaders) s.rotation.y += dt*12;
+  screen.rotation.y += dt*3;
+  beaconM.emissiveIntensity = (Math.sin(t*9) > 0) ? 2.5 : .3;
+  harvest(); sell(); regrow();
+  for (const t2 of TYPES){ rebuildNear(t2, false); rebuildMid(t2, false); }
+  window.__grass(false);
+  if ((texT -= dt) <= 0){ texT = .12; for (const f of fields) if (f.texDirty){ f.tex.needsUpdate = true; f.stex.needsUpdate = true; f.texDirty = false; } }
+  const inShop = Math.abs(fa.x - SHOP.x) < SHOP.w/2 && Math.abs(fa.z - SHOP.z) < SHOP.d/2;
+  if (inShop && !wasInShop && $('shop').hidden){ fa.v = 0; openShop(); }
+  wasInShop = inShop;
+  for (const p of parts){ if (p.life <= 0) continue; p.life -= dt; p.vy -= 6*dt; p.m.position.x += p.vx*dt; p.m.position.y += p.vy*dt; p.m.position.z += p.vz*dt; p.m.rotation.x += dt*5; if (p.life <= 0) p.m.visible = false; }
+  for (const w of windmills) w.rotation.z += dt*.35;
+  // Kamera
+  if (camMode === 2){
+    const M = veh === 'combine' ? H3 : TR;
+    camera.position.copy(M.localToWorld(V3.set(veh === 'combine' ? 0 : 0, veh === 'combine' ? 4.45 : 2.95, veh === 'combine' ? -2.35 : .35)));
+    camera.lookAt(M.localToWorld(V4.set(Math.sin(camYaw)*-20, veh === 'combine' ? 2.6 : 1.8, -Math.cos(camYaw)*20)));
+  } else {
+    const far = camMode === 1, scale = veh === 'combine' ? 1 : .75;
+    const dist = (far ? 26 : 15)*camZoom*scale, hgt = (far ? 16 : 8)*camZoom*scale, ca = fa.h + camYaw, bx = Math.sin(ca), bz = Math.cos(ca);
+    const cx = fa.x + bx*dist, cz = fa.z + bz*dist, cy = Math.max(H(cx, cz) + 2.5, fa.y + hgt);
+    const k = Math.min(1, dt*3.5);
+    camera.position.x += (cx - camera.position.x)*k; camera.position.z += (cz - camera.position.z)*k; camera.position.y += (cy - camera.position.y)*k;
+    camera.lookAt(fa.x - bx*8, fa.y + 1.5, fa.z - bz*8);
+  }
+  if ((miniT -= dt) <= 0){ miniT = .25; try { drawMini(); } catch(e){ console.error('Karte: ' + e.message); } }
+  sky.position.set(camera.position.x, 0, camera.position.z);
+  hud();
+}
+
+function resize(){ const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w/h; camera.fov = w < h ? 75 : 60; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+if (DBG){ if (DBG[4]) camZoom = +DBG[4]; if (DBG[5]) camYaw = +DBG[5]; }
+car.y = H(car.x, car.z);
+{ const ca = car.h + camYaw; camera.position.set(car.x + Math.sin(ca)*15*camZoom, car.y + 8*camZoom, car.z + Math.cos(ca)*15*camZoom); camera.lookAt(car.x - Math.sin(ca)*8, car.y + 1.5, car.z - Math.cos(ca)*8); }
+// Materialfarben einmal in linearen Farbraum umrechnen
+const done = new Set();
+scene.traverse(o => {
+  const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+  for (const m of mats){
+    if (done.has(m) || m.isShaderMaterial || m.vertexColors) continue; done.add(m);
+    if (m.color) m.color.convertSRGBToLinear(); if (m.emissive) m.emissive.convertSRGBToLinear();
+  }
+});
+applyCombine(); buildTool(); updateTool();
+// Testhilfen für Bildkontrollen: &night, &regen, &trak, &tool=grubber, &cab
+if (DBG){
+  const hsh = location.hash;
+  if (/night/.test(hsh)) S.tod = 21.8;
+  if (/regen/.test(hsh)){ weather = 'regen'; wet = .2; }
+  wxHour = Math.floor(S.tod);
+  const tm = /tool=(\w+)/.exec(hsh); if (tm && TOOLS[tm[1]]){ S.tool = tm[1]; buildTool(); }
+  if (/trak/.test(hsh)){ veh = 'tractor'; tr.x = car.x; tr.z = car.z; tr.h = car.h; car.x += 14; tl.x = tr.x + Math.sin(tr.h)*6; tl.z = tr.z + Math.cos(tr.h)*6; updateTool(); }
+  if (/cab/.test(hsh)) camMode = 2;
+  if (/mitarbeiter/.test(hsh)){
+    S.workers = Math.max(S.workers, 2); S.auto = [1]; syncWorkers();
+    const f = fields[0], w = workers[0]; startJob(w, f, 'harvest'); w.lane = 6; w.phase = 'work';
+    const L = laneTarget(w); w.o.x = L.sx; w.o.z = L.sz; w.o.h = Math.atan2(0, -(L.ez - L.sz));
+    for (let i = 0; i < 70; i++) workersTick(.1);
+    car.x = w.o.x + 20; car.z = w.o.z + 25; car.h = .6;
+  }
+  if (/shop/.test(hsh)) setTimeout(openShop, 50);
+  if (/markt/.test(hsh)) setTimeout(openMarket, 50);
+  if (/helfer/.test(hsh)){ tr.x = car.x - Math.cos(car.h)*8 - Math.sin(car.h)*3.8; tr.z = car.z + Math.sin(car.h)*8 - Math.cos(car.h)*3.8; tr.h = car.h; tl.x = tr.x + Math.sin(tr.h)*6; tl.z = tr.z + Math.cos(tr.h)*6; augerOpen = 1; car.load = 800; updateTool(); }
+}
+{ const a = act(); a.y = H(a.x, a.z); FOC.x = a.x; FOC.z = a.z; const ca = a.h + camYaw;
+  camera.position.set(a.x + Math.sin(ca)*15*camZoom, a.y + 8*camZoom, a.z + Math.cos(ca)*15*camZoom); camera.lookAt(a.x - Math.sin(ca)*8, a.y + 1.5, a.z - Math.cos(ca)*8); }
+// Testhilfe: #pos=...&ernte erntet vorab eine Bahn von 70 m (nur für Bildkontrollen)
+if (DBG && /ernte/.test(location.hash)){
+  const sx = car.x, sz = car.z, fx0 = -Math.sin(car.h), fz0 = -Math.cos(car.h);
+  for (let i = 0; i < 90; i++){ car.x = sx + fx0*i; car.z = sz + fz0*i; car.load = 0; harvest(); }
+  car.x = sx + fx0*40; car.z = sz + fz0*40; car.y = H(car.x, car.z); car.load = 0;
+  for (const f of fields){ f.tex.needsUpdate = true; f.stex.needsUpdate = true; }
+  const ca = car.h + camYaw; camera.position.set(car.x + Math.sin(ca)*15*camZoom, car.y + 8*camZoom, car.z + Math.cos(ca)*15*camZoom); camera.lookAt(car.x, car.y + 1.5, car.z);
+}
+for (const t2 of TYPES){ rebuildNear(t2, true); rebuildMid(t2, true); }
+window.__grass(true);
+let last = performance.now();
+function loop(now){ const dt = Math.min(.05, Math.max(.001, (now - last)/1000)); last = now; update(dt); renderer.render(scene, camera); requestAnimationFrame(loop); }
+hud(); requestAnimationFrame(loop);
+setInterval(save, 4000);
+})();
+</script>
+
+</body></html>

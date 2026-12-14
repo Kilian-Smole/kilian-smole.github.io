@@ -1,5 +1,5 @@
 // Daumen-Chaos: speichert alle Dateien, damit das Spiel offline läuft
-const CACHE = 'daumen-chaos-v10';
+const CACHE = 'daumen-chaos-v11';
 const FILES = [
   "./",
   "index.html",
@@ -23,6 +23,8 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  // Die anderen Spiele hier laden immer frisch aus dem Netz
+  if (/^\/(erntefeld|laternenflug)\//.test(new URL(e.request.url).pathname)) return;
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((res) => {
     const copy = res.clone();
     caches.open(CACHE).then((c) => c.put(e.request, copy));

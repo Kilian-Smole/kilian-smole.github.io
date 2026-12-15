@@ -137,6 +137,19 @@ public class Store {
         prefs(c).edit().putBoolean("fix_letters_29", true).apply();
     }
 
+    /** Einmalig (Version 3.0): das ausgesuchte Design „Rot-Schwarz 1“ hinzufügen und einschalten. */
+    private static void addChosenDesign(Context c, List<Design> l) {
+        if (prefs(c).getBoolean("add_rs1_30", false)) return;
+        prefs(c).edit().putBoolean("add_rs1_30", true).apply();
+        int idx = -1;
+        for (int i = 0; i < l.size(); i++) if ("Rot-Schwarz 1".equals(l.get(i).name)) idx = i;
+        if (idx < 0) {
+            l.add(Design.preset("Rot-Schwarz 1"));
+            idx = l.size() - 1;
+        }
+        saveDesigns(c, l, idx);
+    }
+
     public static int currentIndex(Context c, int count) {
         int i = prefs(c).getInt("current", 0);
         return Math.max(0, Math.min(i, count - 1));
@@ -145,6 +158,7 @@ public class Store {
     public static Design current(Context c) {
         List<Design> l = designs(c);
         fixWhiteLetters(c, l);
+        addChosenDesign(c, l);
         return l.get(currentIndex(c, l.size()));
     }
 }

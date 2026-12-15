@@ -174,7 +174,8 @@ public class Design {
 
     // ---------- Vorlagen (nur Startpunkte, danach ist alles frei änderbar) ----------
 
-    public static final String[] PRESETS = {"Glas hell", "Glas dunkel", "Schreibmaschine", "Neon", "Sonnenuntergang", "Klassisch"};
+    public static final String[] PRESETS = {"Glas hell", "Glas dunkel", "Schreibmaschine", "Neon", "Sonnenuntergang", "Klassisch",
+            "Galaxie", "Aurora", "Lava", "Bonbon", "Retro-Game", "Gold", "Ozean", "Eis", "Cyber", "Holz"};
 
     public static Design preset(String which) {
         Design d = new Design();
@@ -233,6 +234,134 @@ public class Design {
                 en.color1 = 0xFF007AFF; en.glass = 0; en.border = 0; en.shadow = 30; en.corner = 6; en.textColor = 0xFFFFFFFF;
                 bar.color1 = 0x00000000; bar.glass = 0; bar.border = 0; bar.shadow = 0; bar.textSize = 17;
                 break;
+            case "Galaxie": {
+                bg.color1 = 0xFF0D0B2E; bg.color2 = 0xFF3A1C71; bg.gradient = true; bg.gradAngle = 160; bg.glass = 0; bg.border = 0; bg.shadow = 0; bg.corner = 0;
+                for (Style k : new Style[]{let, spec, sp}) {
+                    k.color1 = 0x33B388FF; k.color2 = 0x0D6A5CFF; k.gradient = true; k.glass = 35; k.corner = 16;
+                    k.border = 10; k.borderColor = 0x88D7C2FF; k.glow = 25; k.shadow = 0; k.textColor = 0xFFF1E9FF; k.font = "zukunft"; k.textSize = 19;
+                }
+                spec.textColor = 0xFFD7C2FF;
+                sp.textSize = 13;
+                en.color1 = 0xFFFF6FD8; en.color2 = 0xFF6A5CFF; en.gradient = true; en.gradAngle = 90; en.glass = 30; en.corner = 16;
+                en.textColor = 0xFFFFFFFF; en.glow = 60; en.borderColor = 0xFFFF6FD8; en.border = 0;
+                bar.color1 = 0x00000000; bar.textColor = 0xFFF1E9FF; bar.glass = 0; bar.border = 0; bar.shadow = 0; bar.textSize = 17;
+                d.gap = 7;
+                break;
+            }
+            case "Aurora": {
+                bg.color1 = 0xFF051923; bg.color2 = 0xFF0B3D2E; bg.gradient = true; bg.gradAngle = 200; bg.glass = 0; bg.border = 0; bg.shadow = 0; bg.corner = 0;
+                for (Style k : new Style[]{let, spec, sp, en}) {
+                    k.color1 = 0x4D2EF2B6; k.color2 = 0x1A33A1FD; k.gradient = true; k.gradAngle = 45; k.glass = 50; k.corner = 20;
+                    k.border = 8; k.borderColor = 0x8858F5C4; k.shadow = 0; k.textColor = 0xFFE6FFF7; k.textSize = 22;
+                }
+                spec.color1 = 0x2633A1FD; spec.textColor = 0xFFB8FFE8;
+                sp.textSize = 14;
+                en.color1 = 0xFF2EF2B6; en.color2 = 0xFF33A1FD; en.textColor = 0xFF052A22; en.textWeight = 700; en.glow = 45; en.borderColor = 0xFF2EF2B6;
+                bar.color1 = 0x00000000; bar.textColor = 0xFFB8FFE8; bar.glass = 0; bar.border = 0; bar.shadow = 0; bar.textSize = 17;
+                d.gap = 8;
+                break;
+            }
+            case "Lava": {
+                bg.color1 = 0xFF140504; bg.color2 = 0xFF3B0A02; bg.gradient = true; bg.glass = 0; bg.border = 0; bg.shadow = 0; bg.corner = 0;
+                for (Style k : new Style[]{let, spec, sp}) {
+                    k.color1 = 0xFF2A0E08; k.color2 = 0xFF120504; k.gradient = true; k.glass = 0; k.corner = 10;
+                    k.border = 14; k.borderGradient = true; k.borderColor = 0xFFFFB020; k.borderColor2 = 0xFFFF2E00; k.glow = 35; k.shadow = 0;
+                    k.textColor = 0xFFFFC46B; k.textWeight = 700; k.textSize = 22;
+                }
+                spec.textColor = 0xFFFF7A3D;
+                sp.textSize = 14;
+                en.color1 = 0xFFFFB020; en.color2 = 0xFFFF2E00; en.gradient = true; en.gradAngle = 0; en.glass = 0; en.corner = 10;
+                en.textColor = 0xFF240600; en.glow = 70; en.borderColor = 0xFFFF5A00; en.border = 0;
+                bar.color1 = 0x00000000; bar.textColor = 0xFFFFC46B; bar.glass = 0; bar.border = 0; bar.shadow = 0; bar.textSize = 17;
+                break;
+            }
+            case "Bonbon": {
+                bg.color1 = 0xFFFFE3F1; bg.color2 = 0xFFD9F5FF; bg.gradient = true; bg.gradAngle = 135; bg.glass = 0; bg.border = 0; bg.shadow = 0; bg.corner = 0;
+                let.color1 = 0xFFFFFFFF; let.glass = 0; let.corner = 40; let.border = 0; let.shadow = 25; let.textColor = 0xFFE5559B; let.font = "weich"; let.textWeight = 600; let.textSize = 23;
+                spec.color1 = 0xFFFFC2DF; spec.glass = 0; spec.corner = 40; spec.border = 0; spec.shadow = 25; spec.textColor = 0xFFFFFFFF; spec.font = "weich"; spec.textWeight = 600;
+                sp.color1 = 0xFFFFFFFF; sp.glass = 0; sp.corner = 40; sp.border = 0; sp.shadow = 25; sp.textColor = 0xFFB5A6C9; sp.font = "weich"; sp.textSize = 15;
+                en.color1 = 0xFF8FD8FF; en.color2 = 0xFFFF8CC6; en.gradient = true; en.gradAngle = 90; en.glass = 0; en.corner = 40; en.border = 0; en.shadow = 25; en.textColor = 0xFFFFFFFF;
+                bar.color1 = 0x00000000; bar.textColor = 0xFFE5559B; bar.glass = 0; bar.border = 0; bar.shadow = 0; bar.textSize = 17; bar.font = "weich";
+                d.gap = 8;
+                break;
+            }
+            case "Retro-Game": {
+                bg.color1 = 0xFF0F1A0F; bg.glass = 0; bg.border = 0; bg.shadow = 0; bg.corner = 0;
+                for (Style k : new Style[]{let, spec, sp, en}) {
+                    k.color1 = 0xFF132613; k.glass = 0; k.corner = 0; k.border = 20; k.borderColor = 0xFF39FF14; k.shadow = 0; k.glow = 20;
+                    k.textColor = 0xFF39FF14; k.font = "pixel"; k.textSize = 15;
+                }
+                spec.borderColor = 0xFF1FA80B; spec.textColor = 0xFF1FA80B; spec.textSize = 14;
+                sp.textSize = 10;
+                en.color1 = 0xFF39FF14; en.textColor = 0xFF0F1A0F; en.glow = 50;
+                bar.color1 = 0x00000000; bar.textColor = 0xFF39FF14; bar.glass = 0; bar.border = 0; bar.shadow = 0; bar.textSize = 12; bar.font = "pixel";
+                d.labelCase = 1;
+                d.gap = 7;
+                break;
+            }
+            case "Gold": {
+                bg.color1 = 0xFF0A0A0A; bg.color2 = 0xFF1C1710; bg.gradient = true; bg.glass = 0; bg.border = 0; bg.shadow = 0; bg.corner = 0;
+                for (Style k : new Style[]{let, spec, sp}) {
+                    k.color1 = 0xFF1A1A1A; k.color2 = 0xFF050505; k.gradient = true; k.glass = 0; k.corner = 8;
+                    k.border = 16; k.borderGradient = true; k.borderColor = 0xFFFFE8A3; k.borderColor2 = 0xFF8A6417; k.shadow = 40;
+                    k.textColor = 0xFFE9C46A; k.font = "serif"; k.textSize = 22;
+                }
+                sp.textSize = 15;
+                en.color1 = 0xFFFFE8A3; en.color2 = 0xFFB8862B; en.gradient = true; en.glass = 0; en.corner = 8; en.border = 0; en.textColor = 0xFF1A1206; en.shadow = 40;
+                bar.color1 = 0x00000000; bar.textColor = 0xFFE9C46A; bar.glass = 0; bar.border = 0; bar.shadow = 0; bar.textSize = 17; bar.font = "serif";
+                break;
+            }
+            case "Ozean": {
+                bg.color1 = 0xFF00B4DB; bg.color2 = 0xFF0052A2; bg.gradient = true; bg.glass = 0; bg.border = 0; bg.shadow = 0; bg.corner = 0;
+                for (Style k : new Style[]{let, spec, sp}) {
+                    k.color1 = 0x59FFFFFF; k.color2 = 0x14FFFFFF; k.gradient = true; k.glass = 70; k.corner = 22;
+                    k.border = 10; k.borderColor = 0x99FFFFFF; k.shadow = 15; k.textColor = 0xFFFFFFFF; k.textSize = 22;
+                }
+                spec.color1 = 0x33FFFFFF;
+                sp.textSize = 14;
+                en.color1 = 0xFFFFFFFF; en.glass = 0; en.corner = 22; en.border = 0; en.textColor = 0xFF0077B6; en.textWeight = 700;
+                bar.color1 = 0x00000000; bar.textColor = 0xFFFFFFFF; bar.glass = 0; bar.border = 0; bar.shadow = 0; bar.textSize = 17;
+                d.gap = 7;
+                break;
+            }
+            case "Eis": {
+                bg.color1 = 0xFFE8F4FF; bg.color2 = 0xFFC9DDF2; bg.gradient = true; bg.glass = 0; bg.border = 0; bg.shadow = 0; bg.corner = 0;
+                for (Style k : new Style[]{let, spec, sp}) {
+                    k.color1 = 0x80FFFFFF; k.color2 = 0x26BFE3FF; k.gradient = true; k.gradAngle = 30; k.glass = 85; k.corner = 12;
+                    k.border = 12; k.borderColor = 0xFFFFFFFF; k.shadow = 10; k.textColor = 0xFF2B5D8A; k.textWeight = 300; k.textSize = 23;
+                }
+                spec.textColor = 0xFF6F9CC4;
+                sp.textSize = 14;
+                en.color1 = 0xFF7CC6FF; en.color2 = 0xFFB9E2FF; en.gradient = true; en.glass = 60; en.corner = 12; en.textColor = 0xFFFFFFFF; en.border = 12; en.borderColor = 0xFFFFFFFF;
+                bar.color1 = 0x00000000; bar.textColor = 0xFF2B5D8A; bar.glass = 0; bar.border = 0; bar.shadow = 0; bar.textSize = 17;
+                break;
+            }
+            case "Cyber": {
+                bg.color1 = 0xFF0A0A0F; bg.glass = 0; bg.border = 0; bg.shadow = 0; bg.corner = 0;
+                for (Style k : new Style[]{let, spec, sp}) {
+                    k.color1 = 0xFF15151F; k.glass = 0; k.corner = 2; k.border = 12; k.borderColor = 0xFFFCEE0A; k.shadow = 0;
+                    k.textColor = 0xFFFCEE0A; k.font = "plakat"; k.textSize = 26;
+                }
+                spec.borderColor = 0xFF00F0FF; spec.textColor = 0xFF00F0FF;
+                sp.textSize = 18; sp.italic = 15;
+                en.color1 = 0xFFFCEE0A; en.glass = 0; en.corner = 2; en.border = 0; en.textColor = 0xFF0A0A0F; en.glow = 40; en.borderColor = 0xFFFCEE0A;
+                bar.color1 = 0x00000000; bar.textColor = 0xFFFCEE0A; bar.glass = 0; bar.border = 0; bar.shadow = 0; bar.textSize = 19; bar.font = "plakat";
+                d.labelCase = 1;
+                d.gap = 6;
+                break;
+            }
+            case "Holz": {
+                bg.color1 = 0xFF6B4226; bg.color2 = 0xFF3E2414; bg.gradient = true; bg.glass = 0; bg.border = 0; bg.shadow = 0; bg.corner = 0;
+                for (Style k : new Style[]{let, spec, sp}) {
+                    k.color1 = 0xFFF3E3C3; k.color2 = 0xFFD9BF8F; k.gradient = true; k.glass = 0; k.corner = 9;
+                    k.border = 8; k.borderColor = 0xFF8B5E34; k.shadow = 55; k.textColor = 0xFF4A2C17; k.font = "handschrift"; k.textSize = 22;
+                }
+                spec.color1 = 0xFFD9BF8F; spec.color2 = 0xFFB8935A;
+                sp.textSize = 16;
+                en.color1 = 0xFF8B5E34; en.glass = 0; en.corner = 9; en.border = 0; en.shadow = 55; en.textColor = 0xFFF3E3C3;
+                bar.color1 = 0x00000000; bar.textColor = 0xFFF3E3C3; bar.glass = 0; bar.border = 0; bar.shadow = 0; bar.textSize = 18; bar.font = "handschrift";
+                break;
+            }
             default: // Glas hell
                 bg.color1 = 0xD9E9ECF2; bg.color2 = 0xE6D6DAE3; bg.gradient = true; bg.glass = 0; bg.border = 0; bg.shadow = 0; bg.corner = 0;
                 let.color1 = 0xD9FFFFFF; let.glass = 55; let.borderColor = 0x99FFFFFF; let.shadow = 18;
@@ -242,7 +371,7 @@ public class Design {
                 bar.color1 = 0x00000000; bar.glass = 0; bar.border = 0; bar.shadow = 0; bar.textSize = 17;
                 break;
         }
-        spec.textSize = 20;
+        if (spec.textSize == 22 || which.equals("Schreibmaschine")) spec.textSize = 20;
         d.parts.put(BG, bg);
         d.parts.put(BAR, bar);
         d.parts.put(LETTERS, let);

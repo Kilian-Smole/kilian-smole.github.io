@@ -9,6 +9,9 @@ Eigene Android-Tastatur. Sie lässt sich frei gestalten und hat eine KI, die nur
 
 ## Was sie kann
 
+- **16 Designs zum Antippen:** Glas hell, Glas dunkel, Schreibmaschine, Neon, Sonnenuntergang, Klassisch, Galaxie, Aurora, Lava, Bonbon, Retro-Game, Gold, Ozean, Eis, Cyber, Holz. Alle sind nur Startpunkte und lassen sich frei ändern.
+- **Reiter „Schnell“:** Tastenfarbe, Schriftfarbe, Hintergrund, Akzent, Durchsichtigkeit, Glas, Form, Schrift, Leuchten, Höhe und Abstand für die ganze Tastatur auf einmal.
+
 - **Freier Editor:** Ein Tipp auf ⚙ in der Tastatur öffnet ihn. Dort tippst du auf das Teil, das du ändern willst: Hintergrund, Vorschlagsleiste, Buchstaben, Sondertasten, Leertaste, Enter oder eine einzelne Taste („Nur diese Taste ändern“).
   - **Farbe:** freie Farbe, Durchsichtigkeit, Verlauf in eine zweite Farbe mit eigener Durchsichtigkeit und Richtung.
   - **Glas:** Glas-Stärke und Durchsichtigkeit.

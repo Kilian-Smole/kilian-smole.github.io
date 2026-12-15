@@ -54,8 +54,16 @@ public class SettingsActivity extends Activity {
     private KeyboardView editPreview;
     private LinearLayout panel;
     private LinearLayout partRow;
+    private LinearLayout partBar;
+    private TextView[] tabViews;
 
-    private static final String[] TABS = {"Farbe", "Glas", "Form", "Schrift", "Effekte", "Zeichen", "Aufbau"};
+    private void selectTab(int idx) {
+        tab = idx;
+        if (tabViews != null) for (int j = 0; j < tabViews.length; j++) tabViews[j].setTextColor(j == idx ? Ui.BLUE : Ui.SECOND);
+        refreshPanel();
+    }
+
+    private static final String[] TABS = {"Schnell", "Farbe", "Glas", "Form", "Schrift", "Effekte", "Zeichen", "Aufbau"};
     private static final int TAB_CHARS = 5;
     private static final int[] VIEW_MODES = {KeyboardLayout.LETTERS, KeyboardLayout.SYMBOLS, KeyboardLayout.SYMBOLS2,
             KeyboardLayout.NUMBER, KeyboardLayout.PHONE, KeyboardLayout.EMOJIS};
@@ -297,7 +305,9 @@ public class SettingsActivity extends Activity {
             dots.addView(dot, p);
         }
         cardCurrent.addView(dots);
-        cardCurrent.addView(Ui.pill(this, "+ Neues Design", true, v -> newDesign()));
+        TextView howTo = Ui.text(this, "Tippen = anpassen · Wischen = Design wechseln", 13, Ui.SECOND, false);
+        howTo.setGravity(Gravity.CENTER);
+        cardCurrent.addView(howTo);
         LinearLayout small = Ui.horizontal(this);
         small.setGravity(Gravity.CENTER);
         small.setPadding(0, dp(10), 0, dp(4));
@@ -305,29 +315,30 @@ public class SettingsActivity extends Activity {
         rename.setOnClickListener(v -> renameDesign());
         TextView del = Ui.text(this, "Löschen", 15, Ui.RED, false);
         del.setOnClickListener(v -> deleteDesign());
+        TextView copyD = Ui.text(this, "Kopieren", 15, Ui.BLUE, false);
+        copyD.setOnClickListener(v -> {
+            Design nd = design().copy();
+            nd.name = design().name + " 2";
+            designs.add(nd);
+            selectDesign(designs.size() - 1);
+        });
+        small.addView(copyD);
+        small.addView(Ui.text(this, "   ·   ", 15, Ui.SECOND, false));
         small.addView(rename);
         small.addView(Ui.text(this, "   ·   ", 15, Ui.SECOND, false));
         small.addView(del);
         cardCurrent.addView(small);
         c.addView(cardCurrent);
 
-        // Hinweis-Karte
-        LinearLayout hint = Ui.horizontal(this);
-        hint.setBackground(Ui.round(0xFFE5E5EA, dp(22)));
-        hint.setPadding(dp(18), dp(16), dp(18), dp(16));
-        hint.setLayoutParams(Ui.margins(this, 16, 8, 16, 8));
-        LinearLayout ht = Ui.vertical(this);
-        ht.addView(Ui.text(this, "Direkt aus der Tastatur ändern", 17, Ui.TEXT, true));
-        TextView hd = Ui.text(this, "Tippe in der Tastatur oben links auf ⚙. Dann bist du sofort hier im Anpassen. "
-                + "Dort tippst du einfach auf das Teil, das du ändern willst.", 15, Ui.SECOND, false);
-        hd.setPadding(0, dp(4), dp(10), 0);
-        ht.addView(hd);
-        hint.addView(ht, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView gear = Ui.text(this, "⚙", 26, Color.WHITE, false);
-        gear.setGravity(Gravity.CENTER);
-        gear.setBackground(Ui.round(0xFFAEAEB2, dp(12)));
-        hint.addView(gear, Ui.lp(dp(58), dp(78)));
-        c.addView(hint);
+        // Galerie: ein Tipp übernimmt ein Design
+        c.addView(Ui.caption(this, "Designs – antippen zum Ausprobieren"));
+        HorizontalScrollView gal = new HorizontalScrollView(this);
+        gal.setHorizontalScrollBarEnabled(false);
+        LinearLayout galRow = Ui.horizontal(this);
+        galRow.setPadding(dp(16), dp(4), dp(16), dp(8));
+        for (String pn : Design.PRESETS) galRow.addView(galleryTile(pn));
+        gal.addView(galRow);
+        c.addView(gal);
 
         // Weitere Einstellungen
         LinearLayout list = Ui.card(this);
@@ -381,6 +392,73 @@ public class SettingsActivity extends Activity {
         super.onWindowFocusChanged(hasFocus);
         // nach dem Auswählen im Android-Fenster den Haken sofort zeigen
         if (hasFocus) handler.postDelayed(this::refreshSetupIfChanged, 300);
+    }
+
+    private static final java.util.Map<String, android.graphics.Bitmap> THUMBS = new java.util.HashMap<>();
+
+    /** Kleines Vorschaubild eines Designs (wird einmal gezeichnet und gemerkt). */
+    private android.graphics.Bitmap thumb(String presetName) {
+        android.graphics.Bitmap b = THUMBS.get(presetName);
+        if (b != null) return b;
+        Design d = Design.preset(presetName);
+        KeyboardView kv = new KeyboardView(this);
+        kv.setDesign(d);
+        String lang = Store.activeLanguage(this);
+        kv.setLayout(KeyboardLayout.build(KeyboardLayout.LETTERS, KeyboardLayout.FIELD_TEXT, d, "↵", 0, lang));
+        kv.setSpaceLabel(Sprachen.name(lang));
+        int w = dp(300);
+        kv.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int h = Math.max(1, kv.getMeasuredHeight());
+        kv.layout(0, 0, w, h);
+        b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(b);
+        cv.drawColor(0xFF6E6A80);
+        kv.draw(cv);
+        THUMBS.put(presetName, b);
+        return b;
+    }
+
+    private View galleryTile(String presetName) {
+        LinearLayout tile = Ui.vertical(this);
+        tile.setGravity(Gravity.CENTER_HORIZONTAL);
+        android.widget.ImageView iv = new android.widget.ImageView(this);
+        iv.setImageBitmap(thumb(presetName));
+        iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        iv.setAdjustViewBounds(true);
+        iv.setClipToOutline(true);
+        iv.setBackground(Ui.round(0xFF6E6A80, dp(14)));
+        boolean isCurrent = presetName.equals(design().name);
+        if (isCurrent) iv.setForeground(strokeOnly(Ui.BLUE, dp(14)));
+        tile.addView(iv, Ui.lp(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView t = Ui.text(this, presetName, 14, isCurrent ? Ui.BLUE : Ui.TEXT, isCurrent);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, dp(6), 0, 0);
+        tile.addView(t);
+        LinearLayout.LayoutParams lp = Ui.lp(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, 0, dp(12), 0);
+        tile.setLayoutParams(lp);
+        tile.setOnClickListener(v -> usePreset(presetName));
+        return tile;
+    }
+
+    private static GradientDrawable strokeOnly(int color, float radius) {
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(radius);
+        g.setStroke((int) (radius / 4), color);
+        g.setColor(0x00000000);
+        return g;
+    }
+
+    /** Design aus der Galerie übernehmen: schon vorhanden → auswählen, sonst als neues Design anlegen. */
+    private void usePreset(String presetName) {
+        for (int i = 0; i < designs.size(); i++) {
+            if (designs.get(i).name.equals(presetName)) {
+                selectDesign(i);
+                return;
+            }
+        }
+        designs.add(Design.preset(presetName));
+        selectDesign(designs.size() - 1);
     }
 
     private void selectDesign(int i) {
@@ -460,7 +538,8 @@ public class SettingsActivity extends Activity {
                 editPreview.setResizeKey(key != null && key.type >= 0 ? key.id() : null);
                 editPreview.setSelectedPart(part);
                 refreshParts();
-                refreshPanel();
+                if (tab == 0) selectTab(1);
+                else refreshPanel();
             }
 
             @Override
@@ -519,7 +598,8 @@ public class SettingsActivity extends Activity {
             refreshPanel();
         });
         views.setPadding(dp(12), 0, dp(12), 0);
-        root.addView(views);
+        partBar = Ui.vertical(this);
+        partBar.addView(views);
 
         // Teile
         HorizontalScrollView hs = new HorizontalScrollView(this);
@@ -527,7 +607,8 @@ public class SettingsActivity extends Activity {
         partRow = Ui.horizontal(this);
         partRow.setPadding(dp(12), dp(4), dp(12), dp(4));
         hs.addView(partRow);
-        root.addView(hs);
+        partBar.addView(hs);
+        root.addView(partBar);
         refreshParts();
 
         // Werkzeuge
@@ -535,16 +616,12 @@ public class SettingsActivity extends Activity {
         ts.setHorizontalScrollBarEnabled(false);
         LinearLayout tabsRow = Ui.horizontal(this);
         tabsRow.setPadding(dp(12), dp(2), dp(12), dp(6));
-        final TextView[] tabViews = new TextView[TABS.length];
+        tabViews = new TextView[TABS.length];
         for (int i = 0; i < TABS.length; i++) {
             final int idx = i;
             TextView t = Ui.text(this, TABS[i], 16, i == tab ? Ui.BLUE : Ui.SECOND, true);
             t.setPadding(dp(12), dp(8), dp(12), dp(8));
-            t.setOnClickListener(v -> {
-                tab = idx;
-                for (int j = 0; j < tabViews.length; j++) tabViews[j].setTextColor(j == idx ? Ui.BLUE : Ui.SECOND);
-                refreshPanel();
-            });
+            t.setOnClickListener(v -> selectTab(idx));
             tabViews[i] = t;
             tabsRow.addView(t);
         }
@@ -669,7 +746,7 @@ public class SettingsActivity extends Activity {
         editPreview.setDesign(design());
         editPreview.setResizeKey(partKey != null && partKey.type >= 0 ? partKey.id() : null);
         editPreview.setLayout(KeyboardLayout.build(previewMode, KeyboardLayout.FIELD_TEXT, design(), "↵", 0, Store.activeLanguage(this)));
-        editPreview.setSelectedPart(part);
+        editPreview.setSelectedPart(tab == 0 ? null : part);
         changed();
     }
 
@@ -682,7 +759,14 @@ public class SettingsActivity extends Activity {
         head.setPadding(0, 0, 0, dp(4));
         panel.addView(head);
         Runnable start = this::remember;
-        switch (tab) {
+        if (partBar != null) partBar.setVisibility(tab == 0 ? View.GONE : View.VISIBLE);
+        if (editPreview != null) editPreview.setSelectedPart(tab == 0 ? null : part);
+        if (tab == 0) {
+            head.setText("Gilt für die ganze Tastatur – für Einzelnes die anderen Reiter");
+            quickPanel();
+            return;
+        }
+        switch (tab - 1) {
             case 0: { // Farbe
                 colorEditor("Farbe", s.color1, v -> { s.color1 = v; afterEdit(); });
                 panel.addView(Ui.slider(this, "Durchsichtigkeit", 0, 100, transparency(s.color1), " %",
@@ -781,7 +865,7 @@ public class SettingsActivity extends Activity {
             }
         }
         // Stil kopieren / einfügen / zurücksetzen
-        if (tab < TAB_CHARS) {
+        if (tab >= 1 && tab - 1 < TAB_CHARS) {
             LinearLayout actions = Ui.horizontal(this);
             actions.setGravity(Gravity.CENTER);
             actions.setPadding(0, dp(14), 0, dp(4));
@@ -816,6 +900,114 @@ public class SettingsActivity extends Activity {
             actions.addView(reset);
             panel.addView(actions);
         }
+    }
+
+    /** Alle Tasten-Teile auf einmal (Buchstaben, Sondertasten, Leertaste). */
+    private Style[] keyStyles() {
+        Design d = design();
+        return new Style[]{d.styleFor(Design.LETTERS, null), d.styleFor(Design.SPECIAL, null), d.styleFor(Design.SPACE, null)};
+    }
+
+    private Style[] allStyles() {
+        List<Style> l = new ArrayList<>(design().parts.values());
+        return l.toArray(new Style[0]);
+    }
+
+    private void paletteRow(String title, Ui.IntSink sink) {
+        panel.addView(Ui.text(this, title, 15, Ui.TEXT, false));
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = Ui.horizontal(this);
+        row.setPadding(0, dp(6), 0, dp(10));
+        for (int col : PALETTE) {
+            View dot = new View(this);
+            GradientDrawable g = Ui.round(col, dp(16));
+            g.setStroke(dp(1), 0x22000000);
+            dot.setBackground(g);
+            LinearLayout.LayoutParams p = Ui.lp(dp(32), dp(32));
+            p.setMargins(0, 0, dp(8), 0);
+            dot.setOnClickListener(v -> {
+                remember();
+                sink.set(col);
+                afterEdit();
+            });
+            row.addView(dot, p);
+        }
+        hs.addView(row);
+        panel.addView(hs);
+    }
+
+    /** Reiter „Schnell“: die wichtigsten Dinge mit einem Tipp, für die ganze Tastatur. */
+    private void quickPanel() {
+        Design d = design();
+        Runnable start = this::remember;
+        paletteRow("Tastenfarbe", col -> {
+            for (Style k : keyStyles()) {
+                k.color1 = (col & 0x00FFFFFF) | (k.color1 & 0xFF000000);
+                k.color2 = (col & 0x00FFFFFF) | (k.color2 & 0xFF000000);
+            }
+        });
+        paletteRow("Schriftfarbe", col -> {
+            for (Style k : keyStyles()) k.textColor = col;
+            d.styleFor(Design.BAR, null).textColor = col;
+        });
+        paletteRow("Hintergrund", col -> {
+            Style bg = d.styleFor(Design.BG, null);
+            bg.color1 = col;
+            bg.color2 = darker(col);
+        });
+        paletteRow("Akzent (Enter-Taste)", col -> {
+            Style en = d.styleFor(Design.ENTER, null);
+            en.color1 = col;
+            en.color2 = darker(col);
+            en.borderColor = col;
+        });
+        int t = transparency(d.styleFor(Design.LETTERS, null).color1);
+        panel.addView(Ui.slider(this, "Durchsichtigkeit der Tasten", 0, 100, t, " %", v -> {
+            for (Style k : keyStyles()) {
+                k.color1 = withTransparency(k.color1, v);
+                k.color2 = withTransparency(k.color2, Math.min(100, v + 30));
+            }
+            afterEdit();
+        }, start));
+        panel.addView(Ui.slider(this, "Glas", 0, 100, d.styleFor(Design.LETTERS, null).glass, " %", v -> {
+            for (Style k : keyStyles()) k.glass = v;
+            d.styleFor(Design.ENTER, null).glass = v;
+            afterEdit();
+        }, start));
+        panel.addView(Ui.text(this, "Form der Tasten", 15, Ui.TEXT, false));
+        int[] corners = {0, 6, 12, 22, 40};
+        int cc = d.styleFor(Design.LETTERS, null).corner, ci = 0;
+        for (int i = 0; i < corners.length; i++) if (Math.abs(corners[i] - cc) < Math.abs(corners[ci] - cc)) ci = i;
+        panel.addView(Ui.choices(this, new String[]{"Eckig", "Leicht rund", "Rund", "Sehr rund", "Pille"}, ci, i -> {
+            remember();
+            for (Style k : allStyles()) if (k != d.styleFor(Design.BG, null) && k != d.styleFor(Design.BAR, null)) k.corner = corners[i];
+            afterEdit();
+        }));
+        panel.addView(Ui.text(this, "Schrift", 15, Ui.TEXT, false));
+        String[] fonts = {"sans", "serif", "mono", "rund", "schreibmaschine", "pixel", "handschrift", "plakat", "zukunft", "weich"};
+        String[] fontNames = {"Normal", "Mit Füßchen", "Computer", "Rund", "Schreibmaschine", "Pixel", "Handschrift", "Plakat", "Zukunft", "Weich"};
+        panel.addView(Ui.choices(this, fontNames, Math.max(0, Arrays.asList(fonts).indexOf(d.styleFor(Design.LETTERS, null).font)), i -> {
+            remember();
+            for (Style k : allStyles()) k.font = fonts[i];
+            afterEdit();
+        }));
+        panel.addView(Ui.slider(this, "Leuchten", 0, 100, d.styleFor(Design.LETTERS, null).glow, " %", v -> {
+            for (Style k : keyStyles()) k.glow = v;
+            afterEdit();
+        }, start));
+        panel.addView(Ui.slider(this, "Höhe der Tastatur", 60, 170, d.heightPct, " %", v -> { d.heightPct = v; afterEdit(); }, start));
+        panel.addView(Ui.slider(this, "Abstand zwischen Tasten", 0, 20, d.gap, " dp", v -> { d.gap = v; afterEdit(); }, start));
+        TextView more = Ui.text(this, "Mehr? Tippe in der Vorschau auf ein Teil oder eine Taste und nimm die anderen Reiter oben.", 13, Ui.SECOND, false);
+        more.setPadding(0, dp(10), 0, 0);
+        panel.addView(more);
+    }
+
+    private static int darker(int col) {
+        float[] hsv = new float[3];
+        Color.colorToHSV(col, hsv);
+        hsv[2] = hsv[2] * 0.7f;
+        return Color.HSVToColor(Color.alpha(col), hsv);
     }
 
     /** Eingabefeld, das bei jeder Änderung sofort speichert und die Vorschau neu zeichnet. */

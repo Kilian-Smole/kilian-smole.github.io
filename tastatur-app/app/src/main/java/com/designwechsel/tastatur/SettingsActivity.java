@@ -1,0 +1,932 @@
+package com.designwechsel.tastatur;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.text.InputType;
+import android.view.GestureDetector;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Deque;
+import java.util.List;
+
+/** Einstellungen im iOS-Stil: Übersicht, freier Editor, KI, Meine Daten, Ton & Vibration. */
+public class SettingsActivity extends Activity {
+    public static final String EXTRA_EDITOR = "editor";
+
+    private List<Design> designs;
+    private int cur;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable saver = () -> Store.saveDesigns(this, designs, cur);
+    private final Deque<Runnable> back = new ArrayDeque<>();
+    private Runnable showing;
+
+    // Editor
+    private String part = Design.LETTERS;
+    private KeyboardLayout.Key partKey;
+    private int tab = 0;
+    private final Deque<String> undo = new ArrayDeque<>();
+    private final Deque<String> redo = new ArrayDeque<>();
+    private Style clipboardStyle;
+    private KeyboardView editPreview;
+    private LinearLayout panel;
+    private LinearLayout partRow;
+
+    private static final String[] TABS = {"Farbe", "Glas", "Form", "Schrift", "Effekte", "Aufbau"};
+    private static final int[] PALETTE = {
+            0xFFFFFFFF, 0xFFF2F2F7, 0xFFC7C7CC, 0xFF8E8E93, 0xFF3A3A3C, 0xFF1C1C1E, 0xFF000000,
+            0xFFFF3B30, 0xFFFF9500, 0xFFFFCC00, 0xFF34C759, 0xFF00C7BE, 0xFF30B0C7, 0xFF0A84FF,
+            0xFF5E5CE6, 0xFFAF52DE, 0xFFFF2D55, 0xFFA2845E, 0xFF00E5FF, 0xFFFF2BD6, 0xFFFF9A62, 0xFF7B4397};
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().setStatusBarColor(Ui.BG);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        getWindow().setNavigationBarColor(Ui.BG);
+        Brain.get(this);
+        designs = Store.designs(this);
+        cur = Store.currentIndex(this, designs.size());
+        if (getIntent().getBooleanExtra(EXTRA_EDITOR, false)) {
+            show(this::home);
+            open(this::editor);
+        } else {
+            show(this::home);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        designs = Store.designs(this);
+        cur = Store.currentIndex(this, designs.size());
+        if (intent.getBooleanExtra(EXTRA_EDITOR, false)) {
+            back.clear();
+            show(this::home);
+            open(this::editor);
+        }
+    }
+
+    private String setupState = "";
+
+    private String currentSetupState() {
+        return isEnabled() + "/" + isSelected();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshSetupIfChanged();
+    }
+
+    private void refreshSetupIfChanged() {
+        String st = currentSetupState();
+        if (!st.equals(setupState) && showing != null && back.isEmpty()) showing.run();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        handler.removeCallbacks(saver);
+        Store.saveDesigns(this, designs, cur);
+        Brain.save(this);
+    }
+
+    private Design design() {
+        return designs.get(cur);
+    }
+
+    private void changed() {
+        handler.removeCallbacks(saver);
+        handler.postDelayed(saver, 250);
+    }
+
+    private void show(Runnable screen) {
+        showing = screen;
+        screen.run();
+    }
+
+    private void open(Runnable screen) {
+        if (showing != null) back.push(showing);
+        show(screen);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (!back.isEmpty()) show(back.pop());
+        else super.onBackPressed();
+    }
+
+    private int dp(float v) {
+        return Ui.dp(this, v);
+    }
+
+    // ------------------------------------------------------------------ Seitengerüst
+
+    /** Seite mit Zurück-Knopf und Titel in der Mitte (wie bei iOS). */
+    private LinearLayout page(String title, boolean withBack, View right) {
+        LinearLayout root = Ui.vertical(this);
+        root.setBackgroundColor(Ui.BG);
+        root.setFitsSystemWindows(true);
+        FrameLayout bar = new FrameLayout(this);
+        bar.setPadding(dp(16), dp(10), dp(16), dp(6));
+        if (withBack) {
+            TextView backBtn = Ui.text(this, "‹", 30, Ui.TEXT, false);
+            backBtn.setGravity(Gravity.CENTER);
+            GradientDrawable g = Ui.round(0xFFFFFFFF, dp(22));
+            g.setStroke(dp(1), 0x14000000);
+            backBtn.setBackground(g);
+            backBtn.setPadding(0, 0, 0, dp(4));
+            backBtn.setOnClickListener(v -> onBackPressed());
+            bar.addView(backBtn, Ui.frame(dp(44), dp(44), Gravity.START | Gravity.CENTER_VERTICAL));
+        }
+        TextView t = Ui.text(this, title, 18, Ui.TEXT, true);
+        bar.addView(t, Ui.frame(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        if (right != null) bar.addView(right, Ui.frame(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.CENTER_VERTICAL));
+        root.addView(bar, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)));
+        return root;
+    }
+
+    private LinearLayout scrollPage(String title, boolean withBack) {
+        LinearLayout root = page(title, withBack, null);
+        ScrollView sv = new ScrollView(this);
+        LinearLayout content = Ui.vertical(this);
+        content.setPadding(0, 0, 0, dp(32));
+        sv.addView(content);
+        root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        setContentView(root);
+        return content;
+    }
+
+    /** Bunter Hintergrund hinter der Vorschau, damit man Durchsichtigkeit und Glas sieht. */
+    private GradientDrawable wallpaper(float radius) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFFD8B98F, 0xFF8C7A6B, 0xFF4B4F6B, 0xFF2B2D3A});
+        g.setCornerRadius(radius);
+        return g;
+    }
+
+    private KeyboardView preview(Design d, boolean edit) {
+        KeyboardView kv = new KeyboardView(this);
+        kv.setDesign(d);
+        kv.setLayout(KeyboardLayout.build(KeyboardLayout.LETTERS, KeyboardLayout.FIELD_TEXT, d.numberRow, "↵"));
+        kv.setSpaceLabel("Deutsch");
+        List<KeyboardView.Chip> chips = new ArrayList<>();
+        chips.add(new KeyboardView.Chip("Hallo", "", KeyboardView.Chip.WORD));
+        KeyboardView.Chip mid = new KeyboardView.Chip("Hallo!", "", KeyboardView.Chip.WORD);
+        mid.main = true;
+        chips.add(mid);
+        chips.add(new KeyboardView.Chip("Halloween", "", KeyboardView.Chip.WORD));
+        kv.setChips(chips);
+        kv.setEditMode(edit);
+        return kv;
+    }
+
+    // ------------------------------------------------------------------ Übersicht
+
+    private void home() {
+        LinearLayout c = scrollPage("Glas-Tastatur", false);
+
+        // Einrichten
+        boolean enabled = isEnabled(), selected = isSelected();
+        setupState = enabled + "/" + selected;
+        if (!enabled || !selected) {
+            LinearLayout setup = Ui.card(this);
+            setup.addView(Ui.text(this, "In 2 Schritten einrichten", 19, Ui.TEXT, true));
+            setup.addView(stepRow(1, "Tastatur einschalten", enabled, v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))));
+            setup.addView(Ui.separator(this));
+            setup.addView(stepRow(2, "Als Tastatur auswählen", selected, v -> {
+                InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                if (imm != null) imm.showInputMethodPicker();
+            }));
+            TextView note = Ui.text(this, "Android zeigt beim Einschalten eine Warnung, dass eine Tastatur alles Getippte sehen kann. "
+                    + "Diese Tastatur schickt nichts ins Internet. Sie hat gar keine Internet-Berechtigung.", 13, Ui.SECOND, false);
+            note.setPadding(0, dp(6), 0, 0);
+            setup.addView(note);
+            c.addView(setup);
+        }
+
+        // Aktuell: Vorschau wie bei iOS
+        LinearLayout cardCurrent = Ui.card(this);
+        cardCurrent.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView capt = Ui.text(this, "AKTUELL", 15, Ui.SECOND, false);
+        capt.setLetterSpacing(0.06f);
+        capt.setGravity(Gravity.CENTER);
+        cardCurrent.addView(capt);
+        TextView name = Ui.text(this, design().name, 17, Ui.TEXT, true);
+        name.setGravity(Gravity.CENTER);
+        name.setPadding(0, dp(2), 0, dp(10));
+        cardCurrent.addView(name);
+
+        FrameLayout stage = new FrameLayout(this);
+        stage.setBackground(wallpaper(dp(22)));
+        stage.setClipToOutline(true);
+        stage.setPadding(dp(10), dp(26), dp(10), dp(58));
+        KeyboardView kv = preview(design(), false);
+        kv.setInteractive(false);
+        stage.addView(kv, Ui.frame(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        TextView anpassen = Ui.glassPill(this, "Anpassen", v -> open(this::editor));
+        FrameLayout.LayoutParams ap = Ui.frame(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        ap.bottomMargin = -dp(44);
+        stage.addView(anpassen, ap);
+        // Wischen wechselt das Design
+        GestureDetector gd = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onDown(MotionEvent e) {
+                return true;
+            }
+
+            @Override
+            public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
+                if (Math.abs(vx) < Math.abs(vy)) return false;
+                selectDesign(cur + (vx < 0 ? 1 : -1));
+                return true;
+            }
+
+            @Override
+            public boolean onSingleTapUp(MotionEvent e) {
+                open(SettingsActivity.this::editor);
+                return true;
+            }
+        });
+        stage.setOnTouchListener((v, e) -> gd.onTouchEvent(e));
+        cardCurrent.addView(stage, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // Punkte
+        LinearLayout dots = Ui.horizontal(this);
+        dots.setGravity(Gravity.CENTER);
+        dots.setPadding(0, dp(14), 0, dp(10));
+        for (int i = 0; i < designs.size(); i++) {
+            final int idx = i;
+            View dot = new View(this);
+            dot.setBackground(Ui.round(i == cur ? Ui.TEXT : 0xFFC7C7CC, dp(4)));
+            LinearLayout.LayoutParams p = Ui.lp(dp(8), dp(8));
+            p.setMargins(dp(5), 0, dp(5), 0);
+            dot.setOnClickListener(v -> selectDesign(idx));
+            dots.addView(dot, p);
+        }
+        cardCurrent.addView(dots);
+        cardCurrent.addView(Ui.pill(this, "+ Neues Design", true, v -> newDesign()));
+        LinearLayout small = Ui.horizontal(this);
+        small.setGravity(Gravity.CENTER);
+        small.setPadding(0, dp(10), 0, dp(4));
+        TextView rename = Ui.text(this, "Umbenennen", 15, Ui.BLUE, false);
+        rename.setOnClickListener(v -> renameDesign());
+        TextView del = Ui.text(this, "Löschen", 15, Ui.RED, false);
+        del.setOnClickListener(v -> deleteDesign());
+        small.addView(rename);
+        small.addView(Ui.text(this, "   ·   ", 15, Ui.SECOND, false));
+        small.addView(del);
+        cardCurrent.addView(small);
+        c.addView(cardCurrent);
+
+        // Hinweis-Karte
+        LinearLayout hint = Ui.horizontal(this);
+        hint.setBackground(Ui.round(0xFFE5E5EA, dp(22)));
+        hint.setPadding(dp(18), dp(16), dp(18), dp(16));
+        hint.setLayoutParams(Ui.margins(this, 16, 8, 16, 8));
+        LinearLayout ht = Ui.vertical(this);
+        ht.addView(Ui.text(this, "Direkt aus der Tastatur ändern", 17, Ui.TEXT, true));
+        TextView hd = Ui.text(this, "Tippe in der Tastatur oben links auf ⚙. Dann bist du sofort hier im Anpassen. "
+                + "Dort tippst du einfach auf das Teil, das du ändern willst.", 15, Ui.SECOND, false);
+        hd.setPadding(0, dp(4), dp(10), 0);
+        ht.addView(hd);
+        hint.addView(ht, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView gear = Ui.text(this, "⚙", 26, Color.WHITE, false);
+        gear.setGravity(Gravity.CENTER);
+        gear.setBackground(Ui.round(0xFFAEAEB2, dp(12)));
+        hint.addView(gear, Ui.lp(dp(58), dp(78)));
+        c.addView(hint);
+
+        // Weitere Einstellungen
+        LinearLayout list = Ui.card(this);
+        list.setPadding(dp(16), dp(2), dp(16), dp(2));
+        list.addView(Ui.row(this, "✨", "KI & Vorschläge", null, v -> open(this::aiPage)));
+        list.addView(Ui.separator(this));
+        list.addView(Ui.row(this, "👤", "Meine Daten", null, v -> open(this::dataPage)));
+        list.addView(Ui.separator(this));
+        list.addView(Ui.row(this, "🔊", "Ton & Vibration", null, v -> open(this::feelPage)));
+        list.addView(Ui.separator(this));
+        list.addView(Ui.row(this, "ⓘ", "Über die Tastatur", null, v -> open(this::aboutPage)));
+        c.addView(list);
+
+        c.addView(Ui.caption(this, "Ausprobieren"));
+        LinearLayout tryCard = Ui.card(this);
+        tryCard.addView(Ui.input(this, "Hier tippen …", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE));
+        c.addView(tryCard);
+    }
+
+    private LinearLayout stepRow(int n, String label, boolean done, View.OnClickListener l) {
+        LinearLayout r = Ui.horizontal(this);
+        r.setPadding(0, dp(12), 0, dp(12));
+        TextView num = Ui.text(this, done ? "✓" : String.valueOf(n), 15, Color.WHITE, true);
+        num.setGravity(Gravity.CENTER);
+        num.setBackground(Ui.round(done ? 0xFF34C759 : Ui.BLUE, dp(14)));
+        r.addView(num, Ui.lp(dp(28), dp(28)));
+        TextView t = Ui.text(this, "  " + label, 17, done ? Ui.SECOND : Ui.TEXT, false);
+        r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (!done) r.addView(Ui.text(this, "›", 22, 0xFFC7C7CC, false));
+        r.setOnClickListener(l);
+        return r;
+    }
+
+    private boolean isEnabled() {
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (imm == null) return false;
+        for (InputMethodInfo i : imm.getEnabledInputMethodList())
+            if (i.getPackageName().equals(getPackageName())) return true;
+        return false;
+    }
+
+    private boolean isSelected() {
+        String id = Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
+        return id != null && id.startsWith(getPackageName() + "/");
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        // nach dem Auswählen im Android-Fenster den Haken sofort zeigen
+        if (hasFocus) handler.postDelayed(this::refreshSetupIfChanged, 300);
+    }
+
+    private void selectDesign(int i) {
+        if (designs.isEmpty()) return;
+        cur = (i + designs.size()) % designs.size();
+        Store.saveDesigns(this, designs, cur);
+        show(this::home);
+    }
+
+    private void newDesign() {
+        String[] items = new String[Design.PRESETS.length + 1];
+        items[0] = "Kopie von „" + design().name + "“";
+        System.arraycopy(Design.PRESETS, 0, items, 1, Design.PRESETS.length);
+        new AlertDialog.Builder(this).setTitle("Neues Design – Startpunkt").setItems(items, (d, which) -> {
+            Design nd = which == 0 ? design().copy() : Design.preset(items[which]);
+            if (which == 0) nd.name = design().name + " 2";
+            designs.add(nd);
+            cur = designs.size() - 1;
+            Store.saveDesigns(this, designs, cur);
+            show(this::home);
+            open(this::editor);
+        }).show();
+    }
+
+    private void renameDesign() {
+        EditText e = Ui.input(this, "Name", design().name, 0);
+        e.setPadding(dp(20), dp(10), dp(20), dp(10));
+        new AlertDialog.Builder(this).setTitle("Umbenennen").setView(e).setPositiveButton("OK", (d, w) -> {
+            String n = e.getText().toString().trim();
+            if (!n.isEmpty()) design().name = n;
+            Store.saveDesigns(this, designs, cur);
+            show(this::home);
+        }).setNegativeButton("Abbrechen", null).show();
+    }
+
+    private void deleteDesign() {
+        if (designs.size() <= 1) {
+            new AlertDialog.Builder(this).setMessage("Das letzte Design kann man nicht löschen.").setPositiveButton("OK", null).show();
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("„" + design().name + "“ löschen?").setPositiveButton("Löschen", (d, w) -> {
+            designs.remove(cur);
+            cur = Math.max(0, cur - 1);
+            Store.saveDesigns(this, designs, cur);
+            show(this::home);
+        }).setNegativeButton("Abbrechen", null).show();
+    }
+
+    // ------------------------------------------------------------------ Freier Editor
+
+    private void editor() {
+        undo.clear();
+        redo.clear();
+        LinearLayout tools = Ui.horizontal(this);
+        TextView un = Ui.text(this, "↶", 24, Ui.BLUE, false);
+        un.setPadding(dp(10), 0, dp(10), 0);
+        un.setOnClickListener(v -> doUndo(true));
+        TextView re = Ui.text(this, "↷", 24, Ui.BLUE, false);
+        re.setPadding(dp(10), 0, dp(4), 0);
+        re.setOnClickListener(v -> doUndo(false));
+        tools.addView(un);
+        tools.addView(re);
+        LinearLayout root = page("Anpassen", true, tools);
+        setContentView(root);
+
+        // Vorschau auf buntem Hintergrund
+        FrameLayout stage = new FrameLayout(this);
+        stage.setBackground(wallpaper(dp(24)));
+        stage.setPadding(dp(8), dp(10), dp(8), dp(10));
+        editPreview = preview(design(), true);
+        editPreview.setSelectedPart(part);
+        editPreview.setListener(new KeyboardView.Listener() {
+            @Override
+            public void onPartTapped(String p, KeyboardLayout.Key key) {
+                part = p;
+                partKey = key;
+                editPreview.setSelectedPart(part);
+                refreshParts();
+                refreshPanel();
+            }
+
+            @Override
+            public void onEditStart() {
+                remember();
+            }
+
+            @Override
+            public void onHeightChanged(int pct) {
+                design().heightPct = pct;
+                editPreview.setDesign(design());
+                changed();
+            }
+        });
+        stage.addView(editPreview, Ui.frame(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        LinearLayout.LayoutParams sp = Ui.margins(this, 12, 0, 12, 4);
+        root.addView(stage, sp);
+        TextView tip = Ui.text(this, "Tippe auf ein Teil. Ziehe den blauen Strich, um die Tastatur höher oder flacher zu machen.", 13, Ui.SECOND, false);
+        tip.setGravity(Gravity.CENTER);
+        tip.setPadding(dp(20), dp(2), dp(20), dp(4));
+        root.addView(tip);
+
+        // Teile
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        partRow = Ui.horizontal(this);
+        partRow.setPadding(dp(12), dp(4), dp(12), dp(4));
+        hs.addView(partRow);
+        root.addView(hs);
+        refreshParts();
+
+        // Werkzeuge
+        HorizontalScrollView ts = new HorizontalScrollView(this);
+        ts.setHorizontalScrollBarEnabled(false);
+        LinearLayout tabsRow = Ui.horizontal(this);
+        tabsRow.setPadding(dp(12), dp(2), dp(12), dp(6));
+        final TextView[] tabViews = new TextView[TABS.length];
+        for (int i = 0; i < TABS.length; i++) {
+            final int idx = i;
+            TextView t = Ui.text(this, TABS[i], 16, i == tab ? Ui.BLUE : Ui.SECOND, true);
+            t.setPadding(dp(12), dp(8), dp(12), dp(8));
+            t.setOnClickListener(v -> {
+                tab = idx;
+                for (int j = 0; j < tabViews.length; j++) tabViews[j].setTextColor(j == idx ? Ui.BLUE : Ui.SECOND);
+                refreshPanel();
+            });
+            tabViews[i] = t;
+            tabsRow.addView(t);
+        }
+        ts.addView(tabsRow);
+        root.addView(ts);
+
+        ScrollView sv = new ScrollView(this);
+        panel = Ui.card(this);
+        LinearLayout holder = Ui.vertical(this);
+        holder.addView(panel);
+        holder.setPadding(0, 0, 0, dp(24));
+        sv.addView(holder);
+        root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        refreshPanel();
+    }
+
+    private void refreshParts() {
+        if (partRow == null) return;
+        partRow.removeAllViews();
+        for (String g : Design.GROUPS) addPartChip(g, Design.groupName(g), part.equals(g));
+        if (partKey != null) {
+            String keyPart = "key:" + partKey.id();
+            boolean own = design().parts.containsKey(keyPart);
+            TextView t = chip(own ? "✓ Nur „" + partKey.id() + "“" : "Nur „" + partKey.id() + "“ ändern", own && part.equals(keyPart));
+            t.setOnClickListener(v -> {
+                remember();
+                if (own) {
+                    design().parts.remove(keyPart);
+                    part = partKey.group;
+                } else {
+                    design().parts.put(keyPart, design().styleFor(partKey.group, null).copy());
+                    part = keyPart;
+                }
+                afterEdit();
+                refreshParts();
+                refreshPanel();
+            });
+            partRow.addView(t);
+        }
+    }
+
+    private void addPartChip(String p, String label, boolean sel) {
+        TextView t = chip(label, sel);
+        t.setOnClickListener(v -> {
+            part = p;
+            if (partKey != null && !partKey.group.equals(p)) partKey = null;
+            editPreview.setSelectedPart(part);
+            refreshParts();
+            refreshPanel();
+        });
+        partRow.addView(t);
+    }
+
+    private TextView chip(String label, boolean sel) {
+        TextView t = Ui.text(this, label, 15, sel ? Color.WHITE : Ui.TEXT, true);
+        t.setPadding(dp(14), dp(8), dp(14), dp(8));
+        t.setBackground(Ui.round(sel ? Ui.BLUE : 0xFFFFFFFF, dp(18)));
+        LinearLayout.LayoutParams p = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.setMargins(0, 0, dp(8), 0);
+        t.setLayoutParams(p);
+        return t;
+    }
+
+    private Style style() {
+        Style s = design().parts.get(part);
+        if (s == null) {
+            s = design().styleFor(part.startsWith("key:") && partKey != null ? partKey.group : part, null);
+        }
+        return s;
+    }
+
+    private String snapshot() {
+        try {
+            return design().toJson().toString();
+        } catch (JSONException e) {
+            return "";
+        }
+    }
+
+    private void remember() {
+        undo.push(snapshot());
+        if (undo.size() > 60) undo.removeLast();
+        redo.clear();
+    }
+
+    private void doUndo(boolean isUndo) {
+        Deque<String> from = isUndo ? undo : redo, to = isUndo ? redo : undo;
+        if (from.isEmpty()) return;
+        to.push(snapshot());
+        try {
+            designs.set(cur, Design.fromJson(new JSONObject(from.pop())));
+        } catch (JSONException ignored) {
+        }
+        if (!design().parts.containsKey(part)) part = Design.LETTERS;
+        afterEdit();
+        refreshParts();
+        refreshPanel();
+    }
+
+    private void afterEdit() {
+        editPreview.setDesign(design());
+        editPreview.setLayout(KeyboardLayout.build(KeyboardLayout.LETTERS, KeyboardLayout.FIELD_TEXT, design().numberRow, "↵"));
+        editPreview.setSelectedPart(part);
+        changed();
+    }
+
+    private void refreshPanel() {
+        if (panel == null) return;
+        panel.removeAllViews();
+        Style s = style();
+        boolean isBg = part.equals(Design.BG);
+        TextView head = Ui.text(this, Design.groupName(part), 13, Ui.SECOND, false);
+        head.setPadding(0, 0, 0, dp(4));
+        panel.addView(head);
+        Runnable start = this::remember;
+        switch (tab) {
+            case 0: { // Farbe
+                colorEditor("Farbe", s.color1, v -> { s.color1 = v; afterEdit(); });
+                panel.addView(Ui.slider(this, "Durchsichtigkeit", 0, 100, transparency(s.color1), " %",
+                        v -> { s.color1 = withTransparency(s.color1, v); afterEdit(); }, start));
+                panel.addView(Ui.switchRow(this, "Verlauf", "Fließender Übergang in eine zweite Farbe", s.gradient, (b, on) -> {
+                    remember();
+                    s.gradient = on;
+                    afterEdit();
+                    refreshPanel();
+                }));
+                if (s.gradient) {
+                    colorEditor("Farbe 2", s.color2, v -> { s.color2 = v; afterEdit(); });
+                    panel.addView(Ui.slider(this, "Durchsichtigkeit 2", 0, 100, transparency(s.color2), " %",
+                            v -> { s.color2 = withTransparency(s.color2, v); afterEdit(); }, start));
+                    panel.addView(Ui.slider(this, "Richtung", 0, 359, s.gradAngle, "°", v -> { s.gradAngle = v; afterEdit(); }, start));
+                }
+                if (!isBg) colorEditor("Schriftfarbe", s.textColor, v -> { s.textColor = v; afterEdit(); });
+                break;
+            }
+            case 1: // Glas
+                panel.addView(Ui.slider(this, "Glas-Stärke", 0, 100, s.glass, " %", v -> { s.glass = v; afterEdit(); }, start));
+                panel.addView(Ui.slider(this, "Durchsichtigkeit", 0, 100, transparency(s.color1), " %",
+                        v -> { s.color1 = withTransparency(s.color1, v); afterEdit(); }, start));
+                if (s.gradient)
+                    panel.addView(Ui.slider(this, "Durchsichtigkeit unten/hinten", 0, 100, transparency(s.color2), " %",
+                            v -> { s.color2 = withTransparency(s.color2, v); afterEdit(); }, start));
+                panel.addView(Ui.text(this, "Tipp: Mit „Verlauf“ unter Farbe kann ein Teil der Taste durchsichtig sein und der andere nicht.", 13, Ui.SECOND, false));
+                break;
+            case 2: // Form
+                panel.addView(Ui.slider(this, "Ecken-Rundung", 0, 40, s.corner, " dp", v -> { s.corner = v; afterEdit(); }, start));
+                panel.addView(Ui.slider(this, "Rand-Dicke", 0, 50, s.border, "", v -> { s.border = v; afterEdit(); }, start));
+                colorEditor("Randfarbe", s.borderColor, v -> { s.borderColor = v; afterEdit(); });
+                panel.addView(Ui.slider(this, "Rand-Durchsichtigkeit", 0, 100, transparency(s.borderColor), " %",
+                        v -> { s.borderColor = withTransparency(s.borderColor, v); afterEdit(); }, start));
+                break;
+            case 3: { // Schrift
+                if (isBg) {
+                    panel.addView(Ui.text(this, "Der Hintergrund hat keine Schrift. Tippe oben auf eine Taste oder die Vorschlagsleiste.", 15, Ui.SECOND, false));
+                    break;
+                }
+                String[] fonts = {"sans", "serif", "mono", "condensed", "rund"};
+                String[] fontNames = {"Normal", "Mit Füßchen", "Schreibmaschine", "Schmal", "Rund"};
+                panel.addView(Ui.text(this, "Schriftart", 15, Ui.TEXT, false));
+                panel.addView(Ui.choices(this, fontNames, Math.max(0, Arrays.asList(fonts).indexOf(s.font)), i -> {
+                    remember();
+                    s.font = fonts[i];
+                    afterEdit();
+                }));
+                panel.addView(Ui.slider(this, "Größe", 8, 40, s.textSize, "", v -> { s.textSize = v; afterEdit(); }, start));
+                panel.addView(Ui.slider(this, "Dicke", 100, 900, s.textWeight, "", v -> { s.textWeight = v; afterEdit(); }, start));
+                panel.addView(Ui.slider(this, "Schräge", 0, 30, s.italic, "", v -> { s.italic = v; afterEdit(); }, start));
+                panel.addView(Ui.slider(this, "Breite (stauchen/strecken)", 60, 160, s.textScaleX, " %", v -> { s.textScaleX = v; afterEdit(); }, start));
+                colorEditor("Schriftfarbe", s.textColor, v -> { s.textColor = v; afterEdit(); });
+                break;
+            }
+            case 4: // Effekte
+                panel.addView(Ui.slider(this, "Schatten", 0, 100, s.shadow, " %", v -> { s.shadow = v; afterEdit(); }, start));
+                panel.addView(Ui.slider(this, "Leuchten", 0, 100, s.glow, " %", v -> { s.glow = v; afterEdit(); }, start));
+                panel.addView(Ui.text(this, "Das Leuchten nimmt die Randfarbe. Ohne Rand die Hauptfarbe.", 13, Ui.SECOND, false));
+                break;
+            default: { // Aufbau (gilt für die ganze Tastatur)
+                Design d = design();
+                panel.addView(Ui.text(this, "Gilt für die ganze Tastatur", 13, Ui.SECOND, false));
+                panel.addView(Ui.slider(this, "Höhe", 60, 170, d.heightPct, " %", v -> { d.heightPct = v; afterEdit(); }, start));
+                panel.addView(Ui.slider(this, "Abstand zwischen Tasten", 0, 20, d.gap, " dp", v -> { d.gap = v; afterEdit(); }, start));
+                panel.addView(Ui.slider(this, "Abstand zum Rand", 0, 24, d.padding, " dp", v -> { d.padding = v; afterEdit(); }, start));
+                panel.addView(Ui.slider(this, "Höhe der Vorschlagsleiste", 30, 64, d.barHeight, " dp", v -> { d.barHeight = v; afterEdit(); }, start));
+                panel.addView(Ui.switchRow(this, "Zahlenreihe", "Zahlen 1–0 immer oben", d.numberRow, (b, on) -> {
+                    remember();
+                    d.numberRow = on;
+                    afterEdit();
+                }));
+                panel.addView(Ui.switchRow(this, "Großer Buchstabe beim Tippen", "Zeigt die Taste vergrößert über dem Finger", d.popup, (b, on) -> {
+                    remember();
+                    d.popup = on;
+                    afterEdit();
+                }));
+                panel.addView(Ui.text(this, "Einhand-Modus", 15, Ui.TEXT, false));
+                panel.addView(Ui.choices(this, new String[]{"Aus", "Links", "Rechts"}, d.oneHand, i -> {
+                    remember();
+                    d.oneHand = i;
+                    afterEdit();
+                }));
+                panel.addView(Ui.slider(this, "Breite im Einhand-Modus", 55, 95, d.oneHandWidth, " %", v -> { d.oneHandWidth = v; afterEdit(); }, start));
+                break;
+            }
+        }
+        // Stil kopieren / einfügen / zurücksetzen
+        if (tab != 5) {
+            LinearLayout actions = Ui.horizontal(this);
+            actions.setGravity(Gravity.CENTER);
+            actions.setPadding(0, dp(14), 0, dp(4));
+            TextView copy = Ui.text(this, "Stil kopieren", 15, Ui.BLUE, false);
+            copy.setOnClickListener(v -> clipboardStyle = style().copy());
+            TextView paste = Ui.text(this, "Einfügen", 15, Ui.BLUE, false);
+            paste.setOnClickListener(v -> {
+                if (clipboardStyle == null) return;
+                remember();
+                design().parts.put(part, clipboardStyle.copy());
+                afterEdit();
+                refreshPanel();
+            });
+            TextView reset = Ui.text(this, "Zurücksetzen", 15, Ui.RED, false);
+            reset.setOnClickListener(v -> {
+                remember();
+                if (part.startsWith("key:")) {
+                    design().parts.remove(part);
+                    if (partKey != null) part = partKey.group;
+                } else {
+                    Design base = Design.preset(Arrays.asList(Design.PRESETS).contains(design().name) ? design().name : "Glas hell");
+                    design().parts.put(part, base.styleFor(part, null).copy());
+                }
+                afterEdit();
+                refreshParts();
+                refreshPanel();
+            });
+            actions.addView(copy);
+            actions.addView(Ui.text(this, "   ·   ", 15, Ui.SECOND, false));
+            actions.addView(paste);
+            actions.addView(Ui.text(this, "   ·   ", 15, Ui.SECOND, false));
+            actions.addView(reset);
+            panel.addView(actions);
+        }
+    }
+
+    private static int transparency(int color) {
+        return Math.round(100 - Color.alpha(color) * 100f / 255f);
+    }
+
+    private static int withTransparency(int color, int t) {
+        int a = Math.round((100 - t) * 255f / 100f);
+        return (color & 0x00FFFFFF) | (a << 24);
+    }
+
+    /** Farbwahl: schnelle Farben plus Farbton, Sättigung und Helligkeit. Die Durchsichtigkeit bleibt erhalten. */
+    private void colorEditor(String title, int color, Ui.IntSink sink) {
+        final int alpha = color & 0xFF000000;
+        final float[] hsv = new float[3];
+        Color.colorToHSV(color | 0xFF000000, hsv);
+        LinearLayout head = Ui.horizontal(this);
+        head.setPadding(0, dp(8), 0, dp(2));
+        head.addView(Ui.text(this, title, 15, Ui.TEXT, false), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        View sw = new View(this);
+        GradientDrawable g = Ui.round(color | 0xFF000000, dp(11));
+        g.setStroke(dp(1), 0x22000000);
+        sw.setBackground(g);
+        head.addView(sw, Ui.lp(dp(22), dp(22)));
+        panel.addView(head);
+
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = Ui.horizontal(this);
+        row.setPadding(0, dp(6), 0, dp(6));
+        for (int col : PALETTE) {
+            View dot = new View(this);
+            GradientDrawable d = Ui.round(col, dp(15));
+            d.setStroke(dp(1), 0x22000000);
+            dot.setBackground(d);
+            LinearLayout.LayoutParams p = Ui.lp(dp(30), dp(30));
+            p.setMargins(0, 0, dp(8), 0);
+            dot.setOnClickListener(v -> {
+                remember();
+                sink.set((col & 0x00FFFFFF) | alpha);
+                refreshPanel();
+            });
+            row.addView(dot, p);
+        }
+        hs.addView(row);
+        panel.addView(hs);
+        Runnable start = this::remember;
+        panel.addView(Ui.slider(this, "Farbton", 0, 359, Math.round(hsv[0]), "°", v -> {
+            hsv[0] = v;
+            sink.set((Color.HSVToColor(hsv) & 0x00FFFFFF) | alpha);
+            g.setColor(Color.HSVToColor(hsv));
+        }, start));
+        panel.addView(Ui.slider(this, "Sättigung", 0, 100, Math.round(hsv[1] * 100), " %", v -> {
+            hsv[1] = v / 100f;
+            sink.set((Color.HSVToColor(hsv) & 0x00FFFFFF) | alpha);
+            g.setColor(Color.HSVToColor(hsv));
+        }, start));
+        panel.addView(Ui.slider(this, "Helligkeit", 0, 100, Math.round(hsv[2] * 100), " %", v -> {
+            hsv[2] = v / 100f;
+            sink.set((Color.HSVToColor(hsv) & 0x00FFFFFF) | alpha);
+            g.setColor(Color.HSVToColor(hsv));
+        }, start));
+        panel.addView(Ui.separator(this));
+    }
+
+    // ------------------------------------------------------------------ KI & Vorschläge
+
+    private void aiPage() {
+        LinearLayout c = scrollPage("KI & Vorschläge", true);
+        Predictor p = Brain.get(this);
+        c.addView(Ui.caption(this, "Was ich schreiben will"));
+        LinearLayout a = Ui.card(this);
+        a.addView(flagRow("Wortvorschläge", "Passende Wörter über den Tasten", Store.SUGGEST));
+        a.addView(Ui.separator(this));
+        a.addView(flagRow("Automatisch korrigieren", "Tippfehler beim Leerzeichen verbessern. ⌫ macht es rückgängig.", Store.AUTOCORRECT));
+        a.addView(Ui.separator(this));
+        a.addView(flagRow("Satz weiterschreiben", "Schlägt die nächsten Wörter vor, die du oft schreibst", Store.PHRASE));
+        a.addView(Ui.separator(this));
+        a.addView(flagRow("Wischen zum Schreiben", "Über die Buchstaben wischen statt tippen", Store.SWIPE));
+        a.addView(Ui.separator(this));
+        a.addView(flagRow("Mitlernen", "Merkt sich deine Wörter und Namen", Store.LEARN));
+        a.addView(Ui.separator(this));
+        a.addView(flagRow("Großschreibung am Satzanfang", null, Store.AUTOCAPS));
+        a.addView(Ui.separator(this));
+        a.addView(flagRow("Zwei Leerzeichen = Punkt", null, Store.DOUBLE_SPACE));
+        c.addView(a);
+
+        c.addView(Ui.caption(this, "Was ich eintragen muss"));
+        LinearLayout b = Ui.card(this);
+        b.addView(flagRow("Felder erkennen", "Erkennt E-Mail, Telefon, Name, Adresse, PLZ und Passwort-Felder", Store.FIELDS));
+        b.addView(Ui.separator(this));
+        b.addView(flagRow("Zwischenablage vorschlagen", "Kopierter Text oder Code erscheint 2 Minuten lang oben", Store.CLIPBOARD));
+        b.addView(Ui.separator(this));
+        b.addView(Ui.row(this, null, "Meine Daten bearbeiten", null, v -> open(this::dataPage)));
+        c.addView(b);
+
+        c.addView(Ui.caption(this, "Gelerntes"));
+        LinearLayout l = Ui.card(this);
+        String status = Brain.ready() ? p.learnedCount() + " eigene Wörter gelernt · Sprache gerade: " + p.languageName()
+                : "Wörterbuch wird geladen …";
+        l.addView(Ui.text(this, status, 15, Ui.SECOND, false));
+        TextView clear = Ui.text(this, "Gelerntes löschen", 17, Ui.RED, false);
+        clear.setPadding(0, dp(12), 0, dp(6));
+        clear.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Alles Gelernte löschen?")
+                .setMessage("Die Tastatur vergisst deine eigenen Wörter. Das Wörterbuch bleibt.")
+                .setPositiveButton("Löschen", (d, w) -> {
+                    p.clearLearned();
+                    p.saveLearned(Brain.file(this));
+                    show(this::aiPage);
+                }).setNegativeButton("Abbrechen", null).show());
+        l.addView(clear);
+        c.addView(l);
+
+        TextView privacy = Ui.text(this, "Die KI läuft nur auf deinem Handy. Die App hat keine Internet-Berechtigung, "
+                + "nichts von dem, was du tippst, verlässt das Handy. In Passwort-Feldern gibt es keine Vorschläge und kein Lernen.", 13, Ui.SECOND, false);
+        privacy.setPadding(dp(32), dp(8), dp(32), 0);
+        c.addView(privacy);
+    }
+
+    private LinearLayout flagRow(String label, String sub, String key) {
+        return Ui.switchRow(this, label, sub, Store.flag(this, key), (b, on) -> Store.prefs(this).edit().putBoolean(key, on).apply());
+    }
+
+    // ------------------------------------------------------------------ Meine Daten
+
+    private void dataPage() {
+        LinearLayout c = scrollPage("Meine Daten", true);
+        TextView intro = Ui.text(this, "Wenn ein Feld danach fragt, schlägt die Tastatur diese Daten oben vor. Ein Tipp fügt sie ein. Sie bleiben nur auf diesem Handy.", 14, Ui.SECOND, false);
+        intro.setPadding(dp(32), dp(4), dp(32), dp(4));
+        c.addView(intro);
+        LinearLayout card = Ui.card(this);
+        int[] types = {
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PERSON_NAME | InputType.TYPE_TEXT_FLAG_CAP_WORDS,
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+                InputType.TYPE_CLASS_PHONE,
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS | InputType.TYPE_TEXT_FLAG_CAP_WORDS,
+                InputType.TYPE_CLASS_NUMBER,
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS};
+        for (int i = 0; i < Store.DATA_KEYS.length; i++) {
+            final String key = Store.DATA_KEYS[i];
+            card.addView(Ui.text(this, Store.DATA_LABELS[i], 13, Ui.SECOND, false));
+            EditText e = Ui.input(this, Store.DATA_LABELS[i], Store.data(this, key), types[i]);
+            e.setOnFocusChangeListener((v, has) -> {
+                if (!has) Store.prefs(this).edit().putString(key, e.getText().toString()).apply();
+            });
+            e.addTextChangedListener(new android.text.TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int a, int b2, int c2) {}
+                @Override public void onTextChanged(CharSequence s, int a, int b2, int c2) {}
+                @Override public void afterTextChanged(android.text.Editable s) {
+                    Store.prefs(SettingsActivity.this).edit().putString(key, s.toString()).apply();
+                }
+            });
+            card.addView(e);
+            if (i < Store.DATA_KEYS.length - 1) card.addView(Ui.separator(this));
+        }
+        c.addView(card);
+    }
+
+    // ------------------------------------------------------------------ Ton & Vibration
+
+    private void feelPage() {
+        LinearLayout c = scrollPage("Ton & Vibration", true);
+        LinearLayout card = Ui.card(this);
+        card.addView(Ui.slider(this, "Vibration", 0, 100, Store.level(this, Store.VIBRATION, 30), " %",
+                v -> Store.prefs(this).edit().putInt(Store.VIBRATION, v).apply(), null));
+        card.addView(Ui.slider(this, "Tastenton", 0, 100, Store.level(this, Store.SOUND, 0), " %",
+                v -> Store.prefs(this).edit().putInt(Store.SOUND, v).apply(), null));
+        c.addView(card);
+        TextView t = Ui.text(this, "0 % schaltet es aus. Der Ton hängt auch von der Lautstärke des Handys ab.", 13, Ui.SECOND, false);
+        t.setPadding(dp(32), dp(4), dp(32), 0);
+        c.addView(t);
+    }
+
+    // ------------------------------------------------------------------ Über
+
+    private void aboutPage() {
+        LinearLayout c = scrollPage("Über die Tastatur", true);
+        LinearLayout card = Ui.card(this);
+        card.addView(Ui.text(this, "Glas-Tastatur 1.0", 19, Ui.TEXT, true));
+        TextView t = Ui.text(this,
+                "• Alles frei gestaltbar: jede Tastengruppe oder einzelne Taste, Hintergrund und Vorschlagsleiste.\n"
+                        + "• KI auf dem Handy: Vorschläge, Korrektur, nächstes Wort, Wischen, Deutsch und Englisch.\n"
+                        + "• Erkennt Felder und schlägt deine Daten oder kopierten Text vor.\n\n"
+                        + "Bedienung:\n"
+                        + "• Lange drücken auf a, o, u, s, e … zeigt ä, ö, ü, ß, é …\n"
+                        + "• Auf der Leertaste nach links/rechts ziehen bewegt den Cursor.\n"
+                        + "• 🌐 wechselt die Tastatur, lange drücken zeigt alle.\n"
+                        + "• ⌄ oben rechts blendet die Tastatur aus.\n\n"
+                        + "Wörterbücher: FrequencyWords von Hermit Dave (CC BY-SA 4.0) und german-nouns von gambolputty (CC BY-SA 4.0).",
+                15, Ui.TEXT, false);
+        t.setPadding(0, dp(8), 0, 0);
+        card.addView(t);
+        c.addView(card);
+    }
+}

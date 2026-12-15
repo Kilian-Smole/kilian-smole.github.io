@@ -1,0 +1,231 @@
+package com.designwechsel.tastatur;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertFalse;
+
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.text.InputType;
+import android.view.View;
+import android.view.inputmethod.BaseInputConnection;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.widget.EditText;
+
+import androidx.test.core.app.ApplicationProvider;
+
+import org.junit.BeforeClass;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowLooper;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 36, qualifiers = "w411dp-h891dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class TastaturTest {
+    static final File OUT = new File("build/screens");
+
+    @BeforeClass
+    public static void dirs() {
+        OUT.mkdirs();
+    }
+
+    static void waitBrain(Context c) throws Exception {
+        Brain.get(c);
+        for (int i = 0; i < 300 && !Brain.ready(); i++) Thread.sleep(20);
+        assertTrue("Wörterbuch geladen", Brain.ready());
+    }
+
+    static void save(View v, String name, int w) throws Exception {
+        v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int h = Math.max(1, v.getMeasuredHeight());
+        v.layout(0, 0, w, h);
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        c.drawColor(0xFF6E6A80);
+        v.draw(c);
+        try (FileOutputStream f = new FileOutputStream(new File(OUT, name + ".png"))) {
+            b.compress(Bitmap.CompressFormat.PNG, 100, f);
+        }
+    }
+
+    @Test
+    public void vorlagenZeichnen() throws Exception {
+        Context c = ApplicationProvider.getApplicationContext();
+        for (String p : Design.PRESETS) {
+            KeyboardView kv = new KeyboardView(c);
+            kv.setDesign(Design.preset(p));
+            kv.setSpaceLabel("Deutsch");
+            List<KeyboardView.Chip> chips = new ArrayList<>();
+            chips.add(new KeyboardView.Chip("„Hallo“", "", KeyboardView.Chip.LITERAL));
+            KeyboardView.Chip m = new KeyboardView.Chip("Hallo!", "", KeyboardView.Chip.WORD);
+            m.main = true;
+            chips.add(m);
+            chips.add(new KeyboardView.Chip("✉ max@beispiel.de", "", KeyboardView.Chip.DATA));
+            kv.setChips(chips);
+            save(kv, "vorlage_" + p.replace(' ', '_'), 1080);
+        }
+        // Sonderformen
+        Design d = Design.preset("Glas hell");
+        d.numberRow = true;
+        d.oneHand = 2;
+        KeyboardView kv = new KeyboardView(c);
+        kv.setDesign(d);
+        kv.setLayout(KeyboardLayout.build(KeyboardLayout.LETTERS, KeyboardLayout.FIELD_EMAIL, true, "Weiter"));
+        save(kv, "einhand_email", 1080);
+        kv = new KeyboardView(c);
+        kv.setDesign(Design.preset("Glas dunkel"));
+        kv.setLayout(KeyboardLayout.build(KeyboardLayout.PHONE, KeyboardLayout.FIELD_TEXT, false, "Fertig"));
+        save(kv, "telefon", 1080);
+        kv = new KeyboardView(c);
+        kv.setDesign(Design.preset("Glas dunkel"));
+        kv.setLayout(KeyboardLayout.build(KeyboardLayout.SYMBOLS, KeyboardLayout.FIELD_TEXT, false, "🔍"));
+        save(kv, "zeichen", 1080);
+        // Einzeltaste frei gestaltet: halb durchsichtig mit Verlauf
+        Design e = Design.preset("Glas hell");
+        Style own = e.styleFor(Design.LETTERS, null).copy();
+        own.color1 = 0xFFFF2D55; own.color2 = 0x00FF2D55; own.gradient = true; own.textColor = 0xFFFFFFFF; own.corner = 30; own.textSize = 30; own.textWeight = 800;
+        e.parts.put("key:a", own);
+        kv = new KeyboardView(c);
+        kv.setDesign(e);
+        kv.setEditMode(true);
+        kv.setSelectedPart("key:a");
+        save(kv, "editor_einzeltaste", 1080);
+    }
+
+    @Test
+    public void einstellungenZeigen() throws Exception {
+        Context c = ApplicationProvider.getApplicationContext();
+        Store.prefs(c).edit().putString("me_email", "max@beispiel.de").apply();
+        ActivityController<SettingsActivity> ac = Robolectric.buildActivity(SettingsActivity.class).setup();
+        View root = ac.get().getWindow().getDecorView().getRootView();
+        save(((android.view.ViewGroup) ac.get().findViewById(android.R.id.content)).getChildAt(0), "einstellungen_start", 1080);
+        Intent i = new Intent(c, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_EDITOR, true);
+        ActivityController<SettingsActivity> ed = Robolectric.buildActivity(SettingsActivity.class, i).setup();
+        ShadowLooper.idleMainLooper();
+        save(((android.view.ViewGroup) ed.get().findViewById(android.R.id.content)).getChildAt(0), "einstellungen_editor", 1080);
+    }
+
+    /** Test-IME mit echtem Textfeld. */
+    static class TestIme extends GlasIME {
+        EditText edit;
+        InputConnection ic;
+
+        @Override
+        public InputConnection getCurrentInputConnection() {
+            return ic;
+        }
+
+        @Override
+        public void sendDownUpKeyEvents(int keyEventCode) {
+            if (keyEventCode == android.view.KeyEvent.KEYCODE_DEL) {
+                CharSequence b = ic.getTextBeforeCursor(1, 0);
+                if (b != null && b.length() > 0) ic.deleteSurroundingText(1, 0);
+            } else super.sendDownUpKeyEvents(keyEventCode);
+        }
+    }
+
+    static TestIme ime(int inputType) throws Exception {
+        Context c = ApplicationProvider.getApplicationContext();
+        waitBrain(c);
+        TestIme ime = Robolectric.buildService(TestIme.class).create().get();
+        ime.edit = new EditText(c);
+        ime.edit.setInputType(inputType);
+        ime.ic = new BaseInputConnection(ime.edit, true);
+        ime.onCreateInputView();
+        EditorInfo ei = new EditorInfo();
+        ei.inputType = inputType;
+        ime.onStartInputView(ei, false);
+        return ime;
+    }
+
+    static void type(TestIme ime, String s) {
+        for (char ch : s.toCharArray()) {
+            KeyboardLayout.Key k = null;
+            for (List<KeyboardLayout.Key> row : ime.view.getKeyboardLayout().rows)
+                for (KeyboardLayout.Key kk : row) {
+                    if (ch == ' ' && kk.type == KeyboardLayout.SPACE) k = kk;
+                    else if (kk.type == KeyboardLayout.CHAR && kk.text.equals(String.valueOf(Character.toLowerCase(ch)))) k = kk;
+                }
+            if (k == null) ime.typeText(String.valueOf(ch));
+            else ime.handleKey(k);
+        }
+    }
+
+    static KeyboardLayout.Key key(TestIme ime, int type) {
+        for (List<KeyboardLayout.Key> row : ime.view.getKeyboardLayout().rows)
+            for (KeyboardLayout.Key kk : row) if (kk.type == type) return kk;
+        throw new AssertionError("Taste fehlt");
+    }
+
+    static String text(TestIme ime) {
+        return ime.edit.getText().toString();
+    }
+
+    @Test
+    public void tippenUndKorrigieren() throws Exception {
+        TestIme ime = ime(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        type(ime, "ich wohne in einem haus ");
+        assertEquals("Ich wohne in einem Haus ", text(ime));
+        type(ime, "es ist schoen ");
+        assertEquals("Ich wohne in einem Haus es ist schön ", text(ime));
+        // ⌫ macht die Korrektur rückgängig
+        ime.handleKey(key(ime, KeyboardLayout.DELETE));
+        assertEquals("Ich wohne in einem Haus es ist schoen", text(ime));
+        type(ime, ". danke");
+        List<KeyboardView.Chip> chips = ime.view.getChips();
+        boolean found = false;
+        for (KeyboardView.Chip ch : chips) if (ch != null && ch.text.equals("Danke")) found = true;
+        assertTrue("Vorschlag Danke: " + chips, found);
+    }
+
+    @Test
+    public void wischen() throws Exception {
+        TestIme ime = ime(InputType.TYPE_CLASS_TEXT);
+        ime.handleSwipe("hgfdsaskjklkiuio");
+        assertEquals("hallo ", text(ime).toLowerCase());
+        ime.handleSwipe("dsasdfbnhjjke");
+        assertTrue(text(ime), text(ime).toLowerCase().endsWith("hallo danke "));
+        // Punkt nach automatischem Leerzeichen
+        ime.typeText("!");
+        assertTrue(text(ime), text(ime).toLowerCase().endsWith("danke! "));
+    }
+
+    @Test
+    public void emailFeldUndDaten() throws Exception {
+        Context c = ApplicationProvider.getApplicationContext();
+        Store.prefs(c).edit().putString("me_email", "max@beispiel.de").commit();
+        TestIme ime = ime(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        boolean at = false;
+        for (List<KeyboardLayout.Key> row : ime.view.getKeyboardLayout().rows)
+            for (KeyboardLayout.Key k : row) if ("@".equals(k.text)) at = true;
+        assertTrue("@-Taste im E-Mail-Feld", at);
+        KeyboardView.Chip data = null;
+        for (KeyboardView.Chip ch : ime.view.getChips()) if (ch != null && ch.kind == KeyboardView.Chip.DATA) data = ch;
+        assertTrue("E-Mail wird vorgeschlagen", data != null);
+        ime.handleChip(data);
+        assertEquals("max@beispiel.de", text(ime));
+    }
+
+    @Test
+    public void passwortOhneLernen() throws Exception {
+        TestIme ime = ime(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        type(ime, "geheimwortxyz ");
+        assertEquals("geheimwortxyz ", text(ime));
+        assertFalse("Passwort nicht gelernt", Brain.get(ApplicationProvider.getApplicationContext()).isKnown("geheimwortxyz"));
+        for (KeyboardView.Chip ch : ime.view.getChips()) assertTrue("keine Vorschläge im Passwortfeld", ch == null);
+    }
+}

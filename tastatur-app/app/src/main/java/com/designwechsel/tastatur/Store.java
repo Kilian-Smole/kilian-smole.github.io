@@ -1,0 +1,95 @@
+package com.designwechsel.tastatur;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Speichert Designs, persönliche Daten und Einstellungen. Alles bleibt auf dem Handy. */
+public class Store {
+    public static final String PREFS = "tastatur";
+
+    // Schalter
+    public static final String SUGGEST = "ai_suggest";
+    public static final String AUTOCORRECT = "ai_autocorrect";
+    public static final String LEARN = "ai_learn";
+    public static final String SWIPE = "ai_swipe";
+    public static final String PHRASE = "ai_phrase";
+    public static final String CLIPBOARD = "ai_clipboard";
+    public static final String FIELDS = "ai_fields";
+    public static final String AUTOCAPS = "autocaps";
+    public static final String DOUBLE_SPACE = "double_space";
+    public static final String SOUND = "sound";        // 0..100
+    public static final String VIBRATION = "vibration"; // 0..100
+
+    // Meine Daten
+    public static final String[] DATA_KEYS = {"me_name", "me_email", "me_phone", "me_street", "me_zip", "me_city"};
+    public static final String[] DATA_LABELS = {"Name", "E-Mail", "Telefon", "Straße und Hausnummer", "PLZ", "Ort"};
+
+    public static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    public static boolean flag(Context c, String key) {
+        boolean def = !key.equals(SOUND);
+        return prefs(c).getBoolean(key, def);
+    }
+
+    public static int level(Context c, String key, int def) {
+        return prefs(c).getInt(key, def);
+    }
+
+    public static String data(Context c, String key) {
+        return prefs(c).getString(key, "").trim();
+    }
+
+    public static String address(Context c) {
+        String street = data(c, "me_street"), zip = data(c, "me_zip"), city = data(c, "me_city");
+        String town = (zip + " " + city).trim();
+        if (street.isEmpty()) return town;
+        if (town.isEmpty()) return street;
+        return street + ", " + town;
+    }
+
+    public static List<Design> designs(Context c) {
+        List<Design> list = new ArrayList<>();
+        String raw = prefs(c).getString("designs", null);
+        if (raw != null) {
+            try {
+                JSONArray a = new JSONArray(raw);
+                for (int i = 0; i < a.length(); i++) list.add(Design.fromJson(a.getJSONObject(i)));
+            } catch (JSONException ignored) {
+            }
+        }
+        if (list.isEmpty()) {
+            list.add(Design.preset("Glas hell"));
+            list.add(Design.preset("Glas dunkel"));
+        }
+        return list;
+    }
+
+    public static void saveDesigns(Context c, List<Design> list, int current) {
+        JSONArray a = new JSONArray();
+        try {
+            for (Design d : list) a.put(d.toJson());
+        } catch (JSONException e) {
+            return;
+        }
+        prefs(c).edit().putString("designs", a.toString())
+                .putInt("current", Math.max(0, Math.min(current, list.size() - 1))).apply();
+    }
+
+    public static int currentIndex(Context c, int count) {
+        int i = prefs(c).getInt("current", 0);
+        return Math.max(0, Math.min(i, count - 1));
+    }
+
+    public static Design current(Context c) {
+        List<Design> l = designs(c);
+        return l.get(currentIndex(c, l.size()));
+    }
+}

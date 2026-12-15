@@ -196,7 +196,7 @@ public class Design {
 
     public static final String[] PRESETS = {"Glas hell", "Glas dunkel", "Schreibmaschine", "Neon", "Sonnenuntergang", "Klassisch",
             "Galaxie", "Aurora", "Lava", "Bonbon", "Retro-Game", "Gold", "Ozean", "Eis", "Cyber", "Holz",
-            "Regenbogen", "Pastell-Regenbogen", "Rot-Schwarz", "Mitternacht", "Erdbeere", "Minze", "Lavendel", "Feuer",
+            "Rot-Schwarz 1", "Rot-Schwarz 2", "Rot-Schwarz 3", "Regenbogen", "Pastell-Regenbogen", "Rot-Schwarz", "Mitternacht", "Erdbeere", "Minze", "Lavendel", "Feuer",
             "Dschungel", "Kaugummi", "Matrix", "Vaporwave", "Schnee", "Kohle", "Pfirsich", "Himmel", "Smaragd", "Rubin",
             "Comic", "Tinte", "Synthwave", "Wüste", "Kirschblüte", "Stahl", "Tiefsee", "Zitrone", "Schoko", "Gewitter"};
 
@@ -334,6 +334,31 @@ public class Design {
                 bar.color1 = 0x00000000; bar.glass = 0; bar.border = 0; bar.shadow = 0; bar.textSize = 17; bar.textColor = pastel ? 0xFF3A3A3A : 0xFFFFFFFF;
                 rainbow(d, let, pastel);
                 d.gap = 6;
+                break;
+            }
+            case "Rot-Schwarz 1":
+            case "Rot-Schwarz 2":
+            case "Rot-Schwarz 3": {
+                // alle Tasten gleich: wie die Sondertasten, ohne weißen Glanz
+                int v = which.charAt(which.length() - 1) - '0';
+                bg.color1 = 0xFF000000; bg.color2 = 0xFFF41A0A; bg.gradient = true; bg.gradAngle = 0;
+                bg.glass = 0; bg.border = 0; bg.shadow = 0; bg.corner = 0;
+                for (Style k : new Style[]{let, spec, sp, en}) {
+                    k.gradient = true; k.glass = 0; k.corner = 16; k.shadow = 30; k.glow = 0;
+                    k.border = 8; k.borderColor = 0x55FFFFFF; k.borderGradient = false;
+                    k.font = "serif"; k.textWeight = 400;
+                    if (v == 3) {
+                        k.color1 = 0xFF000000; k.color2 = 0xFFE00000; k.gradAngle = 0;
+                    } else {
+                        k.color1 = 0xFFF01A0A; k.color2 = 0xFF000000; k.gradAngle = 35;
+                    }
+                    k.textColor = v == 1 ? 0xFF000000 : 0xFFFFFFFF;
+                    k.textSize = 26;
+                }
+                sp.textSize = 15;
+                bar.color1 = 0x00000000; bar.glass = 0; bar.border = 0; bar.shadow = 0; bar.textSize = 17;
+                bar.textColor = 0xFFFFFFFF; bar.font = "serif";
+                d.gap = 7;
                 break;
             }
             case "Glas dunkel":

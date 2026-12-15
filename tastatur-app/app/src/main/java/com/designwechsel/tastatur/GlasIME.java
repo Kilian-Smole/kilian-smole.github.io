@@ -97,6 +97,17 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
         }
     }
 
+    /** Höhe der Navigationsleiste mit den Tastatur-Knöpfen (Android-Wert, sonst 0). */
+    private int navBarHeight() {
+        android.content.res.Resources r = android.content.res.Resources.getSystem();
+        int best = 0;
+        for (String n : new String[]{"navigation_bar_frame_height", "navigation_bar_height"}) {
+            int id = r.getIdentifier(n, "dimen", "android");
+            if (id != 0) best = Math.max(best, r.getDimensionPixelSize(id));
+        }
+        return best;
+    }
+
     @Override
     public boolean onEvaluateFullscreenMode() {
         return false;
@@ -109,7 +120,11 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
         if (Build.VERSION.SDK_INT >= 35) {
             // ab Android 15 liegt die Tastatur unter der Navigationsleiste: Platz lassen
             view.setOnApplyWindowInsetsListener((v, insets) -> {
-                int b = insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom;
+                int b = Math.max(insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom,
+                        insets.getInsets(android.view.WindowInsets.Type.tappableElement()).bottom);
+                // Die weißen Knöpfe der Navigationsleiste (⌄, 🌐, Strich) sollen unter den Tasten
+                // in einem freien Streifen sitzen und nicht über den Tasten liegen.
+                if (b > 0) b = Math.max(b, navBarHeight());
                 if (v.getPaddingBottom() != b) {
                     v.setPadding(0, 0, 0, b);
                     v.requestLayout();

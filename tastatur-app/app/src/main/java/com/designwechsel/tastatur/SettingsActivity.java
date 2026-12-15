@@ -924,20 +924,7 @@ public class SettingsActivity extends Activity {
      * @param keepEnter Enter-Taste behalten (sonst wird sie auch angepasst)
      */
     private void sameLookAs(String source, boolean keepEnter) {
-        Design d = design();
-        Style src = d.styleFor(source, null);
-        List<String> targets = new ArrayList<>(Arrays.asList(Design.LETTERS, Design.SPECIAL, Design.SPACE));
-        if (!keepEnter) targets.add(Design.ENTER);
-        for (String t : targets) {
-            if (t.equals(source)) continue;
-            Style old = d.styleFor(t, null);
-            Style n = src.copy();
-            n.textColor = old.textColor;
-            n.textSize = old.textSize;
-            n.textWeight = old.textWeight;
-            n.font = old.font;
-            d.parts.put(t, n);
-        }
+        Design.sameLookAs(design(), source, keepEnter);
     }
 
     /** Alle Tasten-Teile auf einmal (Buchstaben, Sondertasten, Leertaste). */

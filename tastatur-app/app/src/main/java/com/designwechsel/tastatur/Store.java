@@ -117,6 +117,26 @@ public class Store {
                 .putInt("current", Math.max(0, Math.min(current, list.size() - 1))).apply();
     }
 
+    /**
+     * Einmalig (Version 2.9): Wenn die Buchstaben einen weißen Glas-Schimmer haben,
+     * die Sondertasten aber nicht, bekommen Buchstaben und Leertaste das Aussehen der Sondertasten.
+     */
+    private static void fixWhiteLetters(Context c, List<Design> l) {
+        if (prefs(c).getBoolean("fix_letters_29", false)) return;
+        boolean changed = false;
+        for (Design d : l) {
+            Style let = d.styleFor(Design.LETTERS, null), spec = d.styleFor(Design.SPECIAL, null);
+            boolean rotSchwarz = d.name != null && d.name.startsWith("Rot-Schwarz");
+            if ((let.glass > 0 && spec.glass == 0) || (rotSchwarz && let.glass > 0)) {
+                if (rotSchwarz) spec.glass = 0;
+                Design.sameLookAs(d, Design.SPECIAL, true);
+                changed = true;
+            }
+        }
+        if (changed) saveDesigns(c, l, currentIndex(c, l.size()));
+        prefs(c).edit().putBoolean("fix_letters_29", true).apply();
+    }
+
     public static int currentIndex(Context c, int count) {
         int i = prefs(c).getInt("current", 0);
         return Math.max(0, Math.min(i, count - 1));
@@ -124,6 +144,7 @@ public class Store {
 
     public static Design current(Context c) {
         List<Design> l = designs(c);
+        fixWhiteLetters(c, l);
         return l.get(currentIndex(c, l.size()));
     }
 }

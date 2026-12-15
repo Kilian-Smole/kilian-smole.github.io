@@ -206,7 +206,7 @@ public class Design {
      * Schriftart, Ecken, Glas, Rand (Zehntel-dp), Randfarbe, Leuchten, Schatten, GROSS (1/0)
      */
     private static final Object[][] THEMES = {
-            {"Rot-Schwarz", 0xFF1A0000, 0xFFE00000, 0xFFFF5A5A, 0xFF5A0000, 0xFF000000, 0xFF000000, 0xFFFFFFFF, "serif", 14, 35, 8, 0x66FFFFFF, 0, 30, 0},
+            {"Rot-Schwarz", 0xFF1A0000, 0xFFE00000, 0xFFFF5A5A, 0xFF5A0000, 0xFF000000, 0xFF000000, 0xFFFFFFFF, "serif", 14, 0, 8, 0x66FFFFFF, 0, 30, 0},
             {"Mitternacht", 0xFF0F2027, 0xFF2C5364, 0x33FFFFFF, 0x14FFFFFF, 0xFFFFFFFF, 0xFF00C9FF, 0xFF00202A, "sans", 12, 40, 6, 0x44FFFFFF, 0, 10, 0},
             {"Erdbeere", 0xFFFF5F6D, 0xFFFFC371, 0xF2FFFFFF, 0xD9FFFFFF, 0xFFD6336C, 0xFFD6336C, 0xFFFFFFFF, "weich", 20, 10, 0, 0, 0, 25, 0},
             {"Minze", 0xFFA8E6CF, 0xFFDCEDC1, 0xFFFFFFFF, 0xFFF1FFF8, 0xFF2D6A4F, 0xFF40916C, 0xFFFFFFFF, "rund", 14, 0, 0, 0, 0, 20, 0},
@@ -262,6 +262,23 @@ public class Design {
             return true;
         }
         return false;
+    }
+
+    /** Überträgt das Aussehen eines Teils auf die anderen Tasten (Schrift bleibt). */
+    public static void sameLookAs(Design d, String source, boolean keepEnter) {
+        Style src = d.styleFor(source, null);
+        java.util.List<String> targets = new java.util.ArrayList<>(java.util.Arrays.asList(LETTERS, SPECIAL, SPACE));
+        if (!keepEnter) targets.add(ENTER);
+        for (String t : targets) {
+            if (t.equals(source)) continue;
+            Style old = d.styleFor(t, null);
+            Style n = src.copy();
+            n.textColor = old.textColor;
+            n.textSize = old.textSize;
+            n.textWeight = old.textWeight;
+            n.font = old.font;
+            d.parts.put(t, n);
+        }
     }
 
     /** Mischt zwei Farben (auch die Durchsichtigkeit). */

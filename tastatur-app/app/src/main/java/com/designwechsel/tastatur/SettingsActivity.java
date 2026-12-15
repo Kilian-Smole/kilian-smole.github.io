@@ -899,11 +899,44 @@ public class SettingsActivity extends Activity {
                 refreshPanel();
             });
             actions.addView(copy);
+            if (!part.startsWith("key:") && Arrays.asList(Design.LETTERS, Design.SPECIAL, Design.SPACE, Design.ENTER).contains(part)) {
+                TextView all = Ui.text(this, "Für alle Tasten", 15, Ui.BLUE, false);
+                all.setOnClickListener(v -> {
+                    remember();
+                    sameLookAs(part, !part.equals(Design.ENTER));
+                    afterEdit();
+                    refreshPanel();
+                });
+                actions.addView(Ui.text(this, "   ·   ", 15, Ui.SECOND, false));
+                actions.addView(all);
+            }
             actions.addView(Ui.text(this, "   ·   ", 15, Ui.SECOND, false));
             actions.addView(paste);
             actions.addView(Ui.text(this, "   ·   ", 15, Ui.SECOND, false));
             actions.addView(reset);
             panel.addView(actions);
+        }
+    }
+
+    /**
+     * Überträgt das Aussehen (Farbe, Verlauf, Glas, Form, Rand, Schatten, Leuchten) eines Teils
+     * auf Buchstaben, Sondertasten und Leertaste. Schrift, Schriftfarbe und Schriftgröße bleiben.
+     * @param keepEnter Enter-Taste behalten (sonst wird sie auch angepasst)
+     */
+    private void sameLookAs(String source, boolean keepEnter) {
+        Design d = design();
+        Style src = d.styleFor(source, null);
+        List<String> targets = new ArrayList<>(Arrays.asList(Design.LETTERS, Design.SPECIAL, Design.SPACE));
+        if (!keepEnter) targets.add(Design.ENTER);
+        for (String t : targets) {
+            if (t.equals(source)) continue;
+            Style old = d.styleFor(t, null);
+            Style n = src.copy();
+            n.textColor = old.textColor;
+            n.textSize = old.textSize;
+            n.textWeight = old.textWeight;
+            n.font = old.font;
+            d.parts.put(t, n);
         }
     }
 
@@ -946,6 +979,13 @@ public class SettingsActivity extends Activity {
     private void quickPanel() {
         Design d = design();
         Runnable start = this::remember;
+        panel.addView(Ui.text(this, "Alle Tasten gleich aussehen lassen wie …", 15, Ui.TEXT, false));
+        final String[] sources = {Design.LETTERS, Design.SPECIAL, Design.SPACE, Design.ENTER};
+        panel.addView(Ui.choices(this, new String[]{"Buchstaben", "Sondertasten", "Leertaste", "Enter"}, -1, i -> {
+            remember();
+            sameLookAs(sources[i], i != 3);
+            afterEdit();
+        }));
         paletteRow("Tastenfarbe", col -> {
             for (Style k : keyStyles()) {
                 k.color1 = (col & 0x00FFFFFF) | (k.color1 & 0xFF000000);

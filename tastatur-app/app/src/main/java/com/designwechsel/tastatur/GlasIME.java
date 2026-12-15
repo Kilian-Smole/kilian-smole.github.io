@@ -324,7 +324,7 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
     /** Leertaste: alle aktiven Sprachen, die gerade aktive zuerst (bei zwei Sprachen beide). */
     String spaceLabel() {
         String[] all = Store.languages(this);
-        if (all.length == 2) {
+        if (all.length == 2 && (design == null || !design.spaceOneLanguage)) {
             String other = all[0].equals(lang) ? all[1] : all[0];
             return Sprachen.name(lang) + " · " + Sprachen.name(other);
         }
@@ -344,6 +344,14 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
                     ic.performContextMenuAction(android.R.id.paste);
                 }
                 break;
+            case "notes":
+                if (ic != null) {
+                    commitComposing(false);
+                    ic.performContextMenuAction(android.R.id.paste);
+                }
+                break;
+            case "gif":
+            case "sticker":
             case "emoji":
                 commitComposing(false);
                 mode = KeyboardLayout.EMOJIS;

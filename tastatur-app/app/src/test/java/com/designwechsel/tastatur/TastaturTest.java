@@ -125,6 +125,23 @@ public class TastaturTest {
     }
 
     @Test
+    public void obereReiheZahlenUndVolleBreite() {
+        Design d = Design.preset("Glas hell");
+        KeyboardLayout l = KeyboardLayout.build(KeyboardLayout.LETTERS, KeyboardLayout.FIELD_TEXT, d, "↵");
+        List<KeyboardLayout.Key> top = l.rows.get(0);
+        org.junit.Assert.assertEquals("1", top.get(0).alts[0]);
+        org.junit.Assert.assertEquals("0", top.get(9).alts[0]);
+        for (int mode : new int[]{KeyboardLayout.LETTERS, KeyboardLayout.SYMBOLS}) {
+            KeyboardLayout k = KeyboardLayout.build(mode, KeyboardLayout.FIELD_TEXT, d, "↵");
+            k.layout(0, 0, 1000, 100, 0);
+            List<KeyboardLayout.Key> first = k.rows.get(0), last = k.rows.get(k.rows.size() - 1);
+            org.junit.Assert.assertEquals(0f, first.get(0).x, 1f);
+            org.junit.Assert.assertEquals(1000f, first.get(first.size() - 1).x + first.get(first.size() - 1).w, 1f);
+            org.junit.Assert.assertEquals(1000f, last.get(last.size() - 1).x + last.get(last.size() - 1).w, 1f);
+        }
+    }
+
+    @Test
     public void eigeneZeichen() throws Exception {
         Design d = Design.preset("Glas hell");
         d.labels.put("a", "A!");

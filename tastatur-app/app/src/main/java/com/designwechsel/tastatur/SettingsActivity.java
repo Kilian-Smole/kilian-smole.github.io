@@ -1148,6 +1148,21 @@ public class SettingsActivity extends Activity {
             d.toolbar = on;
             afterEdit();
         }));
+        panel.addView(Ui.switchRow(this, "Kleine Zeichen in den Ecken", "Zeigt, was lange drücken bringt (z.B. Zahlen auf q w e …)", d.altHints, (b, on) -> {
+            remember();
+            d.altHints = on;
+            afterEdit();
+        }));
+        panel.addView(Ui.switchRow(this, "Leiste über die ganze Breite", "5 Symbole wie bei der Schreibmaschine: ⚙ Notizen GIF Mikrofon Sticker", d.toolbarItems != null && !d.toolbarItems.isEmpty(), (b, on) -> {
+            remember();
+            d.toolbarItems = on ? "gear,notes,gif,mic,sticker" : "";
+            afterEdit();
+        }));
+        panel.addView(Ui.switchRow(this, "Nur eine Sprache auf der Leertaste", "Statt „Deutsch · English“", d.spaceOneLanguage, (b, on) -> {
+            remember();
+            d.spaceOneLanguage = on;
+            afterEdit();
+        }));
         panel.addView(Ui.text(this, "Eigene Reihe ganz oben (z.B. Lieblings-Emojis oder Zeichen, mit Leerzeichen getrennt)", 13, Ui.SECOND, false));
         panel.addView(liveInput("z.B. 😂 ❤️ 👍 # @", d.extraRow == null ? "" : d.extraRow, v -> d.extraRow = v));
         TextView showAll = Ui.text(this, "Ausgeblendete Tasten wieder zeigen", 15, Ui.BLUE, false);

@@ -286,7 +286,20 @@ public class KeyboardLayout {
                 }
                 String lay = d.keyLayout == null || d.keyLayout.isEmpty() || d.keyLayout.equals("auto") ? Sprachen.layout(lang) : d.keyLayout;
                 String[] lr = Sprachen.rows(lay);
-                k.rows.add(row(lr[0]));
+                List<Key> top = row(lr[0]);
+                // lange drücken auf die oberste Reihe: Zahlen 1 2 3 ... 0
+                if (!numberRow) {
+                    for (int i = 0; i < top.size() && i < 10; i++) {
+                        Key key = top.get(i);
+                        String digit = String.valueOf((i + 1) % 10);
+                        String[] old = key.alts == null ? new String[0] : key.alts;
+                        String[] na = new String[old.length + 1];
+                        na[0] = digit;
+                        System.arraycopy(old, 0, na, 1, old.length);
+                        key.alts = na;
+                    }
+                }
+                k.rows.add(top);
                 k.rows.add(row(lr[1]));
                 boolean qwertz = lay.equals("qwertz");
                 List<Key> r3 = new ArrayList<>();
@@ -394,12 +407,16 @@ public class KeyboardLayout {
 
     /** Positionen berechnen. Jede Reihe füllt die volle Breite. */
     public void layout(float left, float top, float width, float rowHeight, float gap) {
+        // Bezugsbreite: die breiteste Reihe ohne die unterste (Leertasten-Reihe).
+        // Die unterste und alle fast vollen Reihen gehen immer über die ganze Breite.
         float max = 0;
-        for (List<Key> r : rows) {
+        for (int i = 0; i < rows.size(); i++) {
+            if (i == rows.size() - 1 && rows.size() > 1) continue;
             float t = 0;
-            for (Key key : r) t += key.units;
+            for (Key key : rows.get(i)) t += key.units;
             max = Math.max(max, t);
         }
+        List<Key> lastRow = rows.isEmpty() ? null : rows.get(rows.size() - 1);
         float y = top;
         for (List<Key> r : rows) {
             float rh = rowHeight * (r.isEmpty() ? 1f : r.get(0).rowScale);
@@ -407,7 +424,7 @@ public class KeyboardLayout {
             for (Key key : r) total += key.units;
             // fast volle Reihen füllen die Breite, kurze Reihen (z.B. "a s d ... l") stehen in der Mitte
             float unit, x;
-            if (total >= max * 0.92f) {
+            if (total >= max * 0.92f || r == lastRow) {
                 unit = width / Math.max(total, 1f);
                 x = left;
             } else {

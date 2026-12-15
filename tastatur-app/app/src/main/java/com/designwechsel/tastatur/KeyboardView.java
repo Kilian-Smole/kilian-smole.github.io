@@ -59,7 +59,10 @@ public class KeyboardView extends View {
     }
 
     public static final String[] TOOLS = {"clipboard", "emoji", "mic", "onehand"};
-    private final RectF[] toolRects = {new RectF(), new RectF(), new RectF(), new RectF()};
+    private RectF[] toolRects = {new RectF(), new RectF(), new RectF(), new RectF()};
+    private String[] tools = TOOLS;
+    /** true: eigene Leiste über die ganze Breite (ohne extra Zahnrad und Pfeil). */
+    private boolean fullBar = false;
     private String language = "de";
 
     private Design design = Design.preset("Glas hell");
@@ -253,8 +256,16 @@ public class KeyboardView extends View {
         hideRect.set(w - icon, barRect.top, w, barRect.bottom);
         float cw = (w - icon * 2) / 3f;
         for (int i = 0; i < 3; i++) chipRects[i].set(icon + i * cw, barRect.top, icon + (i + 1) * cw, barRect.bottom);
-        float tw = (w - icon * 2) / TOOLS.length;
-        for (int i = 0; i < TOOLS.length; i++) toolRects[i].set(icon + i * tw, barRect.top, icon + (i + 1) * tw, barRect.bottom);
+        String items = design.toolbarItems == null ? "" : design.toolbarItems.trim();
+        fullBar = !items.isEmpty();
+        tools = fullBar ? items.split("\\s*,\\s*") : TOOLS;
+        if (toolRects.length != tools.length) {
+            toolRects = new RectF[tools.length];
+            for (int i = 0; i < tools.length; i++) toolRects[i] = new RectF();
+        }
+        float start = fullBar ? 0 : icon, span = fullBar ? w : w - icon * 2;
+        float tw = span / tools.length;
+        for (int i = 0; i < tools.length; i++) toolRects[i].set(start + i * tw, barRect.top, start + (i + 1) * tw, barRect.bottom);
     }
 
     // ------------------------------------------------------------------ Zeichnen
@@ -323,11 +334,17 @@ public class KeyboardView extends View {
         float base = barRect.centerY() - (text.descent() + text.ascent()) / 2f;
         // Zahnrad und Ausblenden
         float iconSize = Math.min(dp(22), barRect.height() * 0.55f);
+        if (toolbarVisible() && fullBar) {
+            float big = Math.min(dp(28), barRect.height() * 0.66f);
+            for (int i = 0; i < tools.length; i++)
+                Icons.draw(c, tools[i], toolRects[i].centerX(), barRect.centerY(), big, bs.textColor, design.filledIcons);
+            return;
+        }
         Icons.draw(c, "gear", gearRect.centerX(), barRect.centerY(), iconSize, bs.textColor, false);
         Icons.draw(c, "hide", hideRect.centerX(), barRect.centerY(), iconSize, bs.textColor, false);
         if (toolbarVisible()) {
-            for (int i = 0; i < TOOLS.length; i++)
-                Icons.draw(c, TOOLS[i], toolRects[i].centerX(), barRect.centerY(), iconSize, bs.textColor, false);
+            for (int i = 0; i < tools.length; i++)
+                Icons.draw(c, tools[i], toolRects[i].centerX(), barRect.centerY(), iconSize, bs.textColor, false);
             return;
         }
         setupText(bs, 1f);
@@ -455,7 +472,7 @@ public class KeyboardView extends View {
         switch (k.type) {
             case KeyboardLayout.SHIFT: return shift == 2 ? "capslock" : "shift";
             case KeyboardLayout.DELETE: return "delete";
-            case KeyboardLayout.EMOJI: return "emoji";
+            case KeyboardLayout.EMOJI: return design.filledIcons ? "grin" : "emoji";
             case KeyboardLayout.GLOBE: return "globe";
             case KeyboardLayout.ENTER: return "↵".equals(k.label) ? "enter" : null;
             default: return null;
@@ -478,6 +495,7 @@ public class KeyboardView extends View {
         }
         if (icon != null) {
             float size = Math.min(k.h * 0.42f, dp(s.textSize) * 1.05f) * k.size;
+            if ("grin".equals(icon)) size = Math.min(k.w, k.h) * 0.62f * k.size;
             Icons.draw(c, icon, r.centerX(), r.centerY(), size, s.textColor, k.type == KeyboardLayout.SHIFT && (shift > 0 || design.filledIcons));
             return;
         }
@@ -492,7 +510,7 @@ public class KeyboardView extends View {
         if (s.glow > 0) text.setShadowLayer(dp(6) * s.glow / 100f, 0, 0, s.borderColor | 0xFF000000);
         float y = r.centerY() - (text.descent() + text.ascent()) / 2f;
         c.drawText(label, r.centerX(), y, text);
-        if (k.alts != null && k.alts.length > 0 && k.type == KeyboardLayout.CHAR && k.label.length() == 1 && layout.mode == KeyboardLayout.LETTERS) {
+        if (design.altHints && k.alts != null && k.alts.length > 0 && k.type == KeyboardLayout.CHAR && k.label.length() == 1 && layout.mode == KeyboardLayout.LETTERS) {
             text.clearShadowLayer();
             text.setTextSize(dp(9));
             text.setColor((s.textColor & 0x00FFFFFF) | 0x66000000);
@@ -765,6 +783,17 @@ public class KeyboardView extends View {
     }
 
     private void barTap(float x) {
+        if (toolbarVisible() && fullBar) {
+            for (int i = 0; i < tools.length; i++) {
+                if (x >= toolRects[i].left && x < toolRects[i].right) {
+                    if (tools[i].equals("gear")) listener.onGear();
+                    else if (tools[i].equals("hide")) listener.onHide();
+                    else listener.onTool(tools[i]);
+                    return;
+                }
+            }
+            return;
+        }
         if (x < gearRect.right) {
             listener.onGear();
             return;
@@ -774,9 +803,9 @@ public class KeyboardView extends View {
             return;
         }
         if (toolbarVisible()) {
-            for (int i = 0; i < TOOLS.length; i++) {
+            for (int i = 0; i < tools.length; i++) {
                 if (x >= toolRects[i].left && x < toolRects[i].right) {
-                    listener.onTool(TOOLS[i]);
+                    listener.onTool(tools[i]);
                     return;
                 }
             }

@@ -142,6 +142,71 @@ public final class Icons {
                 c.drawPath(P, st);
                 break;
             }
+            case "grin": {
+                // großer lachender Smiley, ausgefüllt
+                c.drawCircle(cx, cy, h * 0.95f, fi);
+                Paint dk = new Paint(Paint.ANTI_ALIAS_FLAG);
+                dk.setColor(0xFF111111);
+                R.set(cx - h * 0.4f, cy - h * 0.48f, cx - h * 0.18f, cy - h * 0.08f);
+                c.drawOval(R, dk);
+                R.set(cx + h * 0.18f, cy - h * 0.48f, cx + h * 0.4f, cy - h * 0.08f);
+                c.drawOval(R, dk);
+                R.set(cx - h * 0.6f, cy - h * 0.3f, cx + h * 0.6f, cy + h * 0.68f);
+                c.drawArc(R, 0, 180, true, dk);
+                Paint wt = new Paint(Paint.ANTI_ALIAS_FLAG);
+                wt.setColor(color);
+                R.set(cx - h * 0.48f, cy + h * 0.2f, cx + h * 0.48f, cy + h * 0.34f);
+                c.drawRect(R, wt);
+                break;
+            }
+            case "notes": {
+                // Blatt mit Stift
+                R.set(cx - h * 0.75f, cy - h * 0.8f, cx + h * 0.35f, cy + h * 0.85f);
+                c.drawRoundRect(R, h * 0.12f, h * 0.12f, st);
+                for (int i = 0; i < 3; i++) {
+                    float y = cy - h * 0.35f + i * h * 0.35f;
+                    c.drawLine(cx - h * 0.5f, y, cx + h * 0.05f, y, st);
+                }
+                P.moveTo(cx + h * 0.9f, cy - h * 0.55f);
+                P.lineTo(cx + h * 0.15f, cy + h * 0.45f);
+                P.lineTo(cx + h * 0.08f, cy + h * 0.7f);
+                P.lineTo(cx + h * 0.3f, cy + h * 0.58f);
+                P.lineTo(cx + h * 1.02f, cy - h * 0.42f);
+                P.close();
+                c.drawPath(P, filled ? fi : st);
+                break;
+            }
+            case "gif": {
+                R.set(cx - h * 0.95f, cy - h * 0.62f, cx + h * 0.95f, cy + h * 0.62f);
+                c.drawRoundRect(R, h * 0.2f, h * 0.2f, st);
+                Paint tx = new Paint(Paint.ANTI_ALIAS_FLAG);
+                tx.setColor(color);
+                tx.setTextAlign(Paint.Align.CENTER);
+                tx.setFakeBoldText(true);
+                tx.setTextSize(h * 0.72f);
+                c.drawText("GIF", cx, cy + h * 0.26f, tx);
+                break;
+            }
+            case "sticker": {
+                // Smiley auf einem Blatt mit umgeknickter Ecke
+                P.moveTo(cx - h * 0.85f, cy - h * 0.85f);
+                P.lineTo(cx + h * 0.85f, cy - h * 0.85f);
+                P.lineTo(cx + h * 0.85f, cy + h * 0.25f);
+                P.lineTo(cx + h * 0.25f, cy + h * 0.85f);
+                P.lineTo(cx - h * 0.85f, cy + h * 0.85f);
+                P.close();
+                c.drawPath(P, st);
+                Path fold = new Path();
+                fold.moveTo(cx + h * 0.85f, cy + h * 0.25f);
+                fold.lineTo(cx + h * 0.25f, cy + h * 0.25f);
+                fold.lineTo(cx + h * 0.25f, cy + h * 0.85f);
+                c.drawPath(fold, st);
+                c.drawCircle(cx - h * 0.32f, cy - h * 0.3f, h * 0.09f, fi);
+                c.drawCircle(cx + h * 0.28f, cy - h * 0.3f, h * 0.09f, fi);
+                R.set(cx - h * 0.45f, cy - h * 0.35f, cx + h * 0.2f, cy + h * 0.35f);
+                c.drawArc(R, 30, 120, false, st);
+                break;
+            }
             case "onehand": {
                 R.set(cx - h * 0.5f, cy - h * 0.9f, cx + h * 0.5f, cy + h * 0.9f);
                 c.drawRoundRect(R, h * 0.15f, h * 0.15f, st);

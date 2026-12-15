@@ -51,6 +51,12 @@ public class Design {
     public int highlight = 0;
     /** Symbole (z.B. ⇧) immer ausgefüllt zeichnen. */
     public boolean filledIcons = false;
+    /** Kleine Zeichen in den Tasten-Ecken (was lange drücken bringt). */
+    public boolean altHints = true;
+    /** Eigene Werkzeugleiste über die ganze Breite, z.B. "gear,notes,gif,mic,sticker" (leer = Standard). */
+    public String toolbarItems = "";
+    /** Leertaste zeigt nur die aktuelle Sprache. */
+    public boolean spaceOneLanguage = false;
     /** Eigene Zeile oben, Zeichen mit Leerzeichen getrennt (z.B. "😂 ❤️ 👍 :) #"). */
     public String extraRow = "";
     /** Eigene Beschriftung pro Taste (Kennung -> Text). */
@@ -123,6 +129,9 @@ public class Design {
         o.put("toolbar", toolbar);
         o.put("highlight", highlight);
         o.put("filledIcons", filledIcons);
+        o.put("altHints", altHints);
+        o.put("toolbarItems", toolbarItems);
+        o.put("spaceOneLanguage", spaceOneLanguage);
         o.put("extraRow", extraRow);
         o.put("labels", new JSONObject(labels));
         o.put("outputs", new JSONObject(outputs));
@@ -160,6 +169,9 @@ public class Design {
         d.toolbar = o.optBoolean("toolbar", d.toolbar);
         d.highlight = o.optInt("highlight", d.highlight);
         d.filledIcons = o.optBoolean("filledIcons", d.filledIcons);
+        d.altHints = o.optBoolean("altHints", d.altHints);
+        d.toolbarItems = o.optString("toolbarItems", d.toolbarItems);
+        d.spaceOneLanguage = o.optBoolean("spaceOneLanguage", d.spaceOneLanguage);
         d.extraRow = o.optString("extraRow", d.extraRow);
         readMap(o.optJSONObject("labels"), d.labels);
         readMap(o.optJSONObject("outputs"), d.outputs);
@@ -318,8 +330,8 @@ public class Design {
             case "Schreibmaschine": {
                 bg.color1 = 0xFF34302F; bg.color2 = 0xFF1E1B1B; bg.gradient = true; bg.glass = 0; bg.border = 0; bg.shadow = 0; bg.corner = 0;
                 for (Style k : new Style[]{let, spec, sp, en}) {
-                    k.color1 = 0xFF2A2A2A; k.color2 = 0xFF020202; k.gradient = true; k.glass = 0; k.corner = 7;
-                    k.border = 22; k.borderGradient = true; k.borderColor = 0xFFF2F2F2; k.borderColor2 = 0xFF5A5A5A;
+                    k.color1 = 0xFF2A2A2A; k.color2 = 0xFF020202; k.gradient = true; k.glass = 0; k.corner = 4;
+                    k.border = 14; k.borderGradient = true; k.borderColor = 0xFFF2F2F2; k.borderColor2 = 0xFF5A5A5A;
                     k.shadow = 40; k.font = "schreibmaschine"; k.textColor = 0xFFE10600; k.textSize = 26;
                 }
                 spec.textColor = 0xFFEDEDED;
@@ -336,6 +348,16 @@ public class Design {
                 d.filledIcons = true;
                 d.labels.put("?123", "123");
                 d.widths.put("🌐", "0");
+                // untere Reihe wie im Vorbild: 123 1,5 · ☺ 1 · , 1 · Leertaste 4 · . 1 · Enter 1,5
+                d.widths.put("?123", "94");
+                d.widths.put("ABC", "94");
+                d.widths.put("Emoji", "91");
+                d.widths.put("Leertaste", "111");
+                d.widths.put("Enter", "75");
+                d.gap = 7;
+                d.altHints = false;
+                d.toolbarItems = "gear,notes,gif,mic,sticker";
+                d.spaceOneLanguage = true;
                 break;
             }
             case "Neon":

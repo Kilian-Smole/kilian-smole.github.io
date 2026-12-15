@@ -146,6 +146,10 @@ public class TastaturTest {
         assertEquals("Hallo ", s.text);
         KeyboardLayout sym = KeyboardLayout.build(KeyboardLayout.SYMBOLS, KeyboardLayout.FIELD_TEXT, d, "↵");
         assertEquals("① ② ③", sym.rowText(0));
+        // ß gibt es nur noch über langes Drücken auf s
+        KeyboardLayout plain = KeyboardLayout.build(KeyboardLayout.LETTERS, KeyboardLayout.FIELD_TEXT, Design.preset("Glas hell"), "↵");
+        for (List<KeyboardLayout.Key> row : plain.rows)
+            for (KeyboardLayout.Key k : row) assertFalse("keine eigene ß-Taste", "ß".equals(k.text));
         Context c = ApplicationProvider.getApplicationContext();
         KeyboardView kv = new KeyboardView(c);
         kv.setDesign(d);

@@ -47,6 +47,8 @@ public class Design {
     public boolean emojiKey = true;
     /** Werkzeugleiste mit Symbolen, wenn es keine Vorschläge gibt. */
     public boolean toolbar = true;
+    /** Farbe der Auswahl beim langen Drücken (0 = wie die Enter-Taste). */
+    public int highlight = 0;
     /** Eigene Zeile oben, Zeichen mit Leerzeichen getrennt (z.B. "😂 ❤️ 👍 :) #"). */
     public String extraRow = "";
     /** Eigene Beschriftung pro Taste (Kennung -> Text). */
@@ -117,6 +119,7 @@ public class Design {
         o.put("iconStyle", iconStyle);
         o.put("emojiKey", emojiKey);
         o.put("toolbar", toolbar);
+        o.put("highlight", highlight);
         o.put("extraRow", extraRow);
         o.put("labels", new JSONObject(labels));
         o.put("outputs", new JSONObject(outputs));
@@ -152,6 +155,7 @@ public class Design {
         d.iconStyle = o.optInt("iconStyle", d.iconStyle);
         d.emojiKey = o.optBoolean("emojiKey", d.emojiKey);
         d.toolbar = o.optBoolean("toolbar", d.toolbar);
+        d.highlight = o.optInt("highlight", d.highlight);
         d.extraRow = o.optString("extraRow", d.extraRow);
         readMap(o.optJSONObject("labels"), d.labels);
         readMap(o.optJSONObject("outputs"), d.outputs);
@@ -175,13 +179,130 @@ public class Design {
     // ---------- Vorlagen (nur Startpunkte, danach ist alles frei änderbar) ----------
 
     public static final String[] PRESETS = {"Glas hell", "Glas dunkel", "Schreibmaschine", "Neon", "Sonnenuntergang", "Klassisch",
-            "Galaxie", "Aurora", "Lava", "Bonbon", "Retro-Game", "Gold", "Ozean", "Eis", "Cyber", "Holz"};
+            "Galaxie", "Aurora", "Lava", "Bonbon", "Retro-Game", "Gold", "Ozean", "Eis", "Cyber", "Holz",
+            "Regenbogen", "Pastell-Regenbogen", "Rot-Schwarz", "Mitternacht", "Erdbeere", "Minze", "Lavendel", "Feuer",
+            "Dschungel", "Kaugummi", "Matrix", "Vaporwave", "Schnee", "Kohle", "Pfirsich", "Himmel", "Smaragd", "Rubin",
+            "Comic", "Tinte", "Synthwave", "Wüste", "Kirschblüte", "Stahl", "Tiefsee", "Zitrone", "Schoko", "Gewitter"};
+
+    /**
+     * Farbtabelle für viele Designs:
+     * Name, Hintergrund 1, Hintergrund 2, Taste 1, Taste 2, Schrift, Akzent, Akzent-Schrift,
+     * Schriftart, Ecken, Glas, Rand (Zehntel-dp), Randfarbe, Leuchten, Schatten, GROSS (1/0)
+     */
+    private static final Object[][] THEMES = {
+            {"Rot-Schwarz", 0xFF1A0000, 0xFFE00000, 0xFFFF5A5A, 0xFF5A0000, 0xFF000000, 0xFF000000, 0xFFFFFFFF, "serif", 14, 35, 8, 0x66FFFFFF, 0, 30, 0},
+            {"Mitternacht", 0xFF0F2027, 0xFF2C5364, 0x33FFFFFF, 0x14FFFFFF, 0xFFFFFFFF, 0xFF00C9FF, 0xFF00202A, "sans", 12, 40, 6, 0x44FFFFFF, 0, 10, 0},
+            {"Erdbeere", 0xFFFF5F6D, 0xFFFFC371, 0xF2FFFFFF, 0xD9FFFFFF, 0xFFD6336C, 0xFFD6336C, 0xFFFFFFFF, "weich", 20, 10, 0, 0, 0, 25, 0},
+            {"Minze", 0xFFA8E6CF, 0xFFDCEDC1, 0xFFFFFFFF, 0xFFF1FFF8, 0xFF2D6A4F, 0xFF40916C, 0xFFFFFFFF, "rund", 14, 0, 0, 0, 0, 20, 0},
+            {"Lavendel", 0xFFE0C3FC, 0xFF8EC5FC, 0x99FFFFFF, 0x4DFFFFFF, 0xFF5A3E8C, 0xFF7B61FF, 0xFFFFFFFF, "sans", 16, 60, 8, 0x99FFFFFF, 0, 10, 0},
+            {"Feuer", 0xFFF12711, 0xFFF5AF19, 0x40000000, 0x1A000000, 0xFFFFFFFF, 0xFFFFE259, 0xFF7A1F00, "plakat", 8, 0, 10, 0x66FFE259, 20, 0, 1},
+            {"Dschungel", 0xFF134E5E, 0xFF71B280, 0x33FFFFFF, 0x0DFFFFFF, 0xFFE9F5DB, 0xFFB5E48C, 0xFF134E5E, "sans", 18, 45, 6, 0x55E9F5DB, 0, 10, 0},
+            {"Kaugummi", 0xFFFF9A9E, 0xFFFECFEF, 0xFFFFFFFF, 0xFFFFF0F6, 0xFFFF5C8A, 0xFFFF5C8A, 0xFFFFFFFF, "weich", 40, 0, 0, 0, 0, 30, 0},
+            {"Matrix", 0xFF000000, 0xFF000A00, 0xFF001A00, 0xFF000500, 0xFF00FF41, 0xFF00FF41, 0xFF000000, "mono", 4, 0, 10, 0xFF00B82E, 30, 0, 0},
+            {"Vaporwave", 0xFFFF71CE, 0xFF01CDFE, 0x33FFFFFF, 0x0DFFFFFF, 0xFFFFFFFF, 0xFFB967FF, 0xFFFFFFFF, "zukunft", 10, 30, 12, 0xFFFFFB96, 30, 0, 1},
+            {"Schnee", 0xFFFFFFFF, 0xFFEEF2F7, 0xFFFFFFFF, 0xFFF7F9FC, 0xFF333333, 0xFFFF3B30, 0xFFFFFFFF, "sans", 8, 0, 6, 0x14000000, 0, 35, 0},
+            {"Kohle", 0xFF232526, 0xFF414345, 0xFF2E2F31, 0xFF1F2022, 0xFFEEEEEE, 0xFFFF9500, 0xFF1F1200, "sans", 10, 0, 6, 0x22FFFFFF, 0, 40, 0},
+            {"Pfirsich", 0xFFFFDAB9, 0xFFFFB4A2, 0xCCFFFFFF, 0x99FFFFFF, 0xFF8C4A3B, 0xFFE5989B, 0xFFFFFFFF, "rund", 18, 30, 0, 0, 0, 15, 0},
+            {"Himmel", 0xFF89F7FE, 0xFF66A6FF, 0x8CFFFFFF, 0x33FFFFFF, 0xFF1E4E8C, 0xFFFFFFFF, 0xFF3A7BD5, "sans", 18, 70, 8, 0x99FFFFFF, 0, 10, 0},
+            {"Smaragd", 0xFF0B3D2E, 0xFF1B5E20, 0xFF0E1F17, 0xFF050D09, 0xFFA7F3D0, 0xFF34D399, 0xFF052E1C, "serif", 10, 0, 14, 0xFF6EE7B7, 15, 30, 0},
+            {"Rubin", 0xFF3A0010, 0xFF8B0020, 0x26FFFFFF, 0x0AFFFFFF, 0xFFFFD6E0, 0xFFFF2E63, 0xFFFFFFFF, "serif", 12, 35, 8, 0x66FF2E63, 25, 0, 0},
+            {"Comic", 0xFFFFE66D, 0xFFFFD23F, 0xFFFFFFFF, 0xFFFFFFFF, 0xFF000000, 0xFFFF6B6B, 0xFF000000, "plakat", 10, 0, 30, 0xFF000000, 0, 0, 1},
+            {"Tinte", 0xFFF4F1EA, 0xFFE9E4D8, 0xFFFFFFFF, 0xFFFBF9F4, 0xFF1A1A1A, 0xFF1A1A1A, 0xFFF4F1EA, "handschrift", 6, 0, 8, 0x33000000, 0, 10, 0},
+            {"Synthwave", 0xFF2B1055, 0xFF7597DE, 0x1AFFFFFF, 0x05FFFFFF, 0xFFFFE6FF, 0xFFFF00C8, 0xFFFFFFFF, "zukunft", 6, 10, 12, 0xFFFF00C8, 45, 0, 1},
+            {"Wüste", 0xFFE6B980, 0xFFEACDA3, 0xFFFFF4E0, 0xFFF5E1C0, 0xFF8B5A2B, 0xFFC1440E, 0xFFFFF4E0, "serif", 10, 0, 0, 0, 0, 30, 0},
+            {"Kirschblüte", 0xFFFBD3E9, 0xFFBB377D, 0xCCFFFFFF, 0x99FFFFFF, 0xFFBB377D, 0xFFBB377D, 0xFFFFFFFF, "handschrift", 16, 40, 0, 0, 0, 15, 0},
+            {"Stahl", 0xFF485563, 0xFF29323C, 0xFF5B6774, 0xFF3B4550, 0xFFFFFFFF, 0xFF00B4D8, 0xFFFFFFFF, "sans", 8, 0, 16, 0xFFE0E6EC, 0, 40, 0},
+            {"Tiefsee", 0xFF000428, 0xFF004E92, 0x26FFFFFF, 0x08FFFFFF, 0xFFCDE7FF, 0xFF00D2FF, 0xFF001F3A, "sans", 20, 45, 8, 0x5500D2FF, 20, 0, 0},
+            {"Zitrone", 0xFFFFF9C4, 0xFFFFEB3B, 0xFFFFFFFF, 0xFFFFFDE7, 0xFF5D4E00, 0xFF2E7D32, 0xFFFFFFFF, "rund", 22, 0, 0, 0, 0, 25, 0},
+            {"Schoko", 0xFF3E2723, 0xFF1B0F0C, 0xFF6D4C41, 0xFF4E342E, 0xFFFFE0B2, 0xFFFFB74D, 0xFF3E2723, "rund", 14, 15, 0, 0, 0, 45, 0},
+            {"Gewitter", 0xFF141E30, 0xFF243B55, 0x1AFFFFFF, 0x05FFFFFF, 0xFFE3F2FD, 0xFFFFEA00, 0xFF141E30, "plakat", 6, 25, 10, 0x99FFEA00, 35, 0, 1},
+    };
+
+    private static boolean theme(String which, Design d, Style bg, Style bar, Style let, Style spec, Style sp, Style en) {
+        for (Object[] t : THEMES) {
+            if (!t[0].equals(which)) continue;
+            bg.color1 = (Integer) t[1]; bg.color2 = (Integer) t[2]; bg.gradient = true; bg.gradAngle = 160;
+            bg.glass = 0; bg.border = 0; bg.shadow = 0; bg.corner = 0;
+            int k1 = (Integer) t[3], k2 = (Integer) t[4], txt = (Integer) t[5], acc = (Integer) t[6], accTxt = (Integer) t[7];
+            String font = (String) t[8];
+            int corner = (Integer) t[9], glass = (Integer) t[10], border = (Integer) t[11], bcol = (Integer) t[12], glow = (Integer) t[13], shadow = (Integer) t[14];
+            for (Style k : new Style[]{let, spec, sp, en}) {
+                k.color1 = k1; k.color2 = k2; k.gradient = k1 != k2; k.glass = glass; k.corner = corner;
+                k.border = border; k.borderColor = bcol; k.glow = glow; k.shadow = shadow; k.textColor = txt; k.font = font;
+            }
+            // Sondertasten etwas anders, damit man sie erkennt
+            spec.color1 = mix(k1, txt, 0.12f);
+            spec.color2 = mix(k2, txt, 0.12f);
+            sp.textSize = 14;
+            sp.textColor = (txt & 0x00FFFFFF) | 0xB3000000;
+            en.color1 = acc; en.color2 = mix(acc, 0xFF000000, 0.25f); en.gradient = true; en.textColor = accTxt; en.borderColor = acc;
+            if (glow > 0) en.glow = Math.min(100, glow + 20);
+            bar.color1 = 0x00000000; bar.glass = 0; bar.border = 0; bar.shadow = 0; bar.textSize = 17; bar.textColor = txt; bar.font = font;
+            if (font.equals("handschrift") || font.equals("plakat")) {
+                for (Style k : new Style[]{let, spec, en}) k.textSize = 24;
+            }
+            d.labelCase = (Integer) t[15];
+            d.gap = corner >= 30 ? 8 : 6;
+            return true;
+        }
+        return false;
+    }
+
+    /** Mischt zwei Farben (auch die Durchsichtigkeit). */
+    static int mix(int a, int b, float f) {
+        int aa = (a >>> 24), ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
+        int ba = (b >>> 24), br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+        int na = Math.round(aa + (ba - aa) * f * 0.3f);
+        return (na << 24) | (Math.round(ar + (br - ar) * f) << 16) | (Math.round(ag + (bg - ag) * f) << 8) | Math.round(ab + (bb - ab) * f);
+    }
+
+    /** Jede Buchstabentaste in einer eigenen Regenbogenfarbe. */
+    private static void rainbow(Design d, Style let, boolean pastel) {
+        String[] rows = {"q w e r t z u i o p ü", "a s d f g h j k l ö ä", "y x c v b n m"};
+        for (String row : rows) {
+            String[] keys = row.split(" ");
+            for (int i = 0; i < keys.length; i++) {
+                float hue = 360f * i / keys.length;
+                int col = android.graphics.Color.HSVToColor(new float[]{hue, pastel ? 0.35f : 0.85f, pastel ? 1f : 0.95f});
+                Style k = let.copy();
+                k.color1 = col;
+                k.color2 = android.graphics.Color.HSVToColor(new float[]{(hue + 25) % 360, pastel ? 0.45f : 0.9f, pastel ? 0.95f : 0.75f});
+                k.gradient = true;
+                d.parts.put("key:" + keys[i], k);
+            }
+        }
+    }
 
     public static Design preset(String which) {
         Design d = new Design();
         d.name = which;
         Style bg = new Style(), bar = new Style(), let = new Style(), spec = new Style(), sp = new Style(), en = new Style();
+        if (theme(which, d, bg, bar, let, spec, sp, en)) {
+            spec.textSize = Math.max(18, Math.min(spec.textSize, 20));
+            d.parts.put(BG, bg);
+            d.parts.put(BAR, bar);
+            d.parts.put(LETTERS, let);
+            d.parts.put(SPECIAL, spec);
+            d.parts.put(SPACE, sp);
+            d.parts.put(ENTER, en);
+            return d;
+        }
         switch (which) {
+            case "Regenbogen":
+            case "Pastell-Regenbogen": {
+                boolean pastel = which.startsWith("Pastell");
+                bg.color1 = pastel ? 0xFFFFFFFF : 0xFF111111; bg.color2 = pastel ? 0xFFF3F0FF : 0xFF000000; bg.gradient = true;
+                bg.glass = 0; bg.border = 0; bg.shadow = 0; bg.corner = 0;
+                let.color1 = pastel ? 0xFFFFFFFF : 0xFF2A2A2A; let.glass = 30; let.corner = 14; let.border = 0; let.shadow = 20; let.textColor = pastel ? 0xFF3A3A3A : 0xFFFFFFFF; let.textWeight = 700;
+                spec.color1 = pastel ? 0xFFE9E6F5 : 0xFF2A2A2A; spec.glass = 0; spec.corner = 14; spec.border = 0; spec.textColor = pastel ? 0xFF3A3A3A : 0xFFFFFFFF;
+                sp.color1 = pastel ? 0xFFFFFFFF : 0xFF2A2A2A; sp.glass = 0; sp.corner = 14; sp.border = 0; sp.textSize = 14; sp.textColor = pastel ? 0xFF8E8E93 : 0xFFBBBBBB;
+                en.color1 = pastel ? 0xFFFFB3C7 : 0xFFFF2D55; en.color2 = pastel ? 0xFFB3D9FF : 0xFF5E5CE6; en.gradient = true; en.gradAngle = 90; en.glass = 0; en.corner = 14; en.border = 0;
+                en.textColor = pastel ? 0xFF3A3A3A : 0xFFFFFFFF;
+                bar.color1 = 0x00000000; bar.glass = 0; bar.border = 0; bar.shadow = 0; bar.textSize = 17; bar.textColor = pastel ? 0xFF3A3A3A : 0xFFFFFFFF;
+                rainbow(d, let, pastel);
+                d.gap = 6;
+                break;
+            }
             case "Glas dunkel":
                 bg.color1 = 0xE61C1C1E; bg.color2 = 0xF0000000; bg.gradient = true; bg.glass = 0; bg.border = 0; bg.shadow = 0; bg.corner = 0;
                 let.color1 = 0x40FFFFFF; let.glass = 30; let.textColor = 0xFFFFFFFF; let.borderColor = 0x33FFFFFF;

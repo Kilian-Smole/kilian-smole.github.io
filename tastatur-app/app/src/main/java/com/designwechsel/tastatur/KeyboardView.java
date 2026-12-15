@@ -620,23 +620,39 @@ public class KeyboardView extends View {
             if (i == t.altIndex) {
                 fill.setShader(null);
                 fill.clearShadowLayer();
-                fill.setColor(0xFF0A84FF);
+                fill.setColor(highlightColor());
                 cr.inset(dp(3), dp(3));
-                c.drawRoundRect(cr, dp(8), dp(8), fill);
+                float rc = Math.min(dp(design.styleFor(k.group, k.id()).corner), cr.height() / 2);
+                c.drawRoundRect(cr, rc, rc, fill);
             }
             setupText(s, 1f);
-            if (i == t.altIndex) text.setColor(Color.WHITE);
+            if (i == t.altIndex) text.setColor(highlightTextColor());
             c.drawText(alts[i], cr.centerX(), cr.centerY() - (text.descent() + text.ascent()) / 2f, text);
         }
     }
 
     private float altLeft, altCell;
 
+    /** Farbe der Auswahl beim langen Drücken: eigene Farbe oder automatisch wie die Enter-Taste. */
+    private int highlightColor() {
+        if (design.highlight != 0) return design.highlight | 0xFF000000;
+        Style en = design.styleFor(Design.ENTER, null);
+        int col = en.color1;
+        if (Color.alpha(col) < 200) col = en.border > 0 && Color.alpha(en.borderColor) > 200 ? en.borderColor : blendOnBg(col);
+        return col | 0xFF000000;
+    }
+
+    private int highlightTextColor() {
+        int col = highlightColor();
+        double lum = 0.299 * Color.red(col) + 0.587 * Color.green(col) + 0.114 * Color.blue(col);
+        return lum > 160 ? 0xFF1C1C1E : 0xFFFFFFFF;
+    }
+
     private String[] altsOf(KeyboardLayout.Key k) {
         String[] alts = k.alts;
         boolean upper = shift > 0 && k.isLetter();
         String[] out = new String[alts.length];
-        for (int i = 0; i < alts.length; i++) out[i] = upper ? alts[i].toUpperCase() : alts[i];
+        for (int i = 0; i < alts.length; i++) out[i] = upper ? Sprachen.upper(alts[i], language) : alts[i];
         return out;
     }
 

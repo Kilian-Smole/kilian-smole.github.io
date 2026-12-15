@@ -291,14 +291,11 @@ public class KeyboardLayout {
                 boolean qwertz = lay.equals("qwertz");
                 List<Key> r3 = new ArrayList<>();
                 List<Key> letters3 = row(lr[2]);
-                int n3 = letters3.size() + (qwertz ? 1 : 0);
+                int n3 = letters3.size() + (qwertz && field == FIELD_EMAIL ? 1 : 0);
                 float sw = n3 >= 9 ? 1.2f : (n3 >= 8 ? 1.6f : 1.5f);
                 r3.add(sp("⇧", SHIFT, sw));
                 r3.addAll(letters3);
-                if (qwertz) {
-                    if (field == FIELD_EMAIL) r3.add(ch("-", "_"));
-                    else r3.add(ch("ß"));
-                }
+                if (qwertz && field == FIELD_EMAIL) r3.add(ch("-", "_"));
                 r3.add(sp("⌫", DELETE, sw));
                 k.rows.add(r3);
                 k.rows.add(bottom(field, "?123", enterLabel, d.emojiKey));

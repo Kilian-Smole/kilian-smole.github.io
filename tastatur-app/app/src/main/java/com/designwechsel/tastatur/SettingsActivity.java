@@ -334,10 +334,13 @@ public class SettingsActivity extends Activity {
         c.addView(Ui.caption(this, "Designs – antippen zum Ausprobieren"));
         HorizontalScrollView gal = new HorizontalScrollView(this);
         gal.setHorizontalScrollBarEnabled(false);
-        LinearLayout galRow = Ui.horizontal(this);
-        galRow.setPadding(dp(16), dp(4), dp(16), dp(8));
-        for (String pn : Design.PRESETS) galRow.addView(galleryTile(pn));
-        gal.addView(galRow);
+        LinearLayout galCol = Ui.vertical(this);
+        galCol.setPadding(dp(16), dp(4), dp(16), dp(8));
+        LinearLayout row1 = Ui.horizontal(this), row2 = Ui.horizontal(this);
+        galCol.addView(row1);
+        galCol.addView(row2);
+        for (int i = 0; i < Design.PRESETS.length; i++) (i % 2 == 0 ? row1 : row2).addView(galleryTile(Design.PRESETS[i]));
+        gal.addView(galCol);
         c.addView(gal);
 
         // Weitere Einstellungen
@@ -422,20 +425,22 @@ public class SettingsActivity extends Activity {
         LinearLayout tile = Ui.vertical(this);
         tile.setGravity(Gravity.CENTER_HORIZONTAL);
         android.widget.ImageView iv = new android.widget.ImageView(this);
-        iv.setImageBitmap(thumb(presetName));
+        // Vorschaubilder nacheinander zeichnen, damit die Seite sofort erscheint
+        android.graphics.Bitmap ready = THUMBS.get(presetName);
+        if (ready != null) iv.setImageBitmap(ready);
+        else handler.post(() -> iv.setImageBitmap(thumb(presetName)));
         iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-        iv.setAdjustViewBounds(true);
         iv.setClipToOutline(true);
         iv.setBackground(Ui.round(0xFF6E6A80, dp(14)));
         boolean isCurrent = presetName.equals(design().name);
         if (isCurrent) iv.setForeground(strokeOnly(Ui.BLUE, dp(14)));
-        tile.addView(iv, Ui.lp(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT));
+        tile.addView(iv, Ui.lp(dp(150), dp(104)));
         TextView t = Ui.text(this, presetName, 14, isCurrent ? Ui.BLUE : Ui.TEXT, isCurrent);
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, dp(6), 0, 0);
         tile.addView(t);
         LinearLayout.LayoutParams lp = Ui.lp(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 0, dp(12), 0);
+        lp.setMargins(0, 0, dp(12), dp(10));
         tile.setLayoutParams(lp);
         tile.setOnClickListener(v -> usePreset(presetName));
         return tile;
@@ -962,6 +967,16 @@ public class SettingsActivity extends Activity {
             en.color2 = darker(col);
             en.borderColor = col;
         });
+        paletteRow("Auswahlfarbe (beim langen Drücken, z.B. ß auf s)", col -> d.highlight = col);
+        TextView autoHl = Ui.text(this, d.highlight == 0 ? "✓ Automatisch wie die Enter-Taste" : "Automatisch wie die Enter-Taste", 14, Ui.BLUE, false);
+        autoHl.setPadding(0, 0, 0, dp(10));
+        autoHl.setOnClickListener(v -> {
+            remember();
+            d.highlight = 0;
+            afterEdit();
+            refreshPanel();
+        });
+        panel.addView(autoHl);
         int t = transparency(d.styleFor(Design.LETTERS, null).color1);
         panel.addView(Ui.slider(this, "Durchsichtigkeit der Tasten", 0, 100, t, " %", v -> {
             for (Style k : keyStyles()) {

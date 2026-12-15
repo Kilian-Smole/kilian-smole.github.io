@@ -9,8 +9,8 @@ Eigene Android-Tastatur. Sie lässt sich frei gestalten und hat eine KI, die nur
 
 ## Was sie kann
 
-- **16 Designs zum Antippen:** Glas hell, Glas dunkel, Schreibmaschine, Neon, Sonnenuntergang, Klassisch, Galaxie, Aurora, Lava, Bonbon, Retro-Game, Gold, Ozean, Eis, Cyber, Holz. Alle sind nur Startpunkte und lassen sich frei ändern.
-- **Reiter „Schnell“:** Tastenfarbe, Schriftfarbe, Hintergrund, Akzent, Durchsichtigkeit, Glas, Form, Schrift, Leuchten, Höhe und Abstand für die ganze Tastatur auf einmal.
+- **44 Designs zum Antippen** in der Galerie auf der Startseite, z.B. Schreibmaschine, Neon, Galaxie, Lava, Retro-Game, Gold, Regenbogen (jede Taste eine eigene Farbe), Rot-Schwarz, Matrix, Vaporwave, Comic, Synthwave, Kirschblüte, Gewitter. Alle sind nur Startpunkte und lassen sich frei ändern.
+- **Reiter „Schnell“:** Tastenfarbe, Schriftfarbe, Hintergrund, Akzent, Auswahlfarbe beim langen Drücken, Durchsichtigkeit, Glas, Form, Schrift, Leuchten, Höhe und Abstand für die ganze Tastatur auf einmal.
 
 - **Freier Editor:** Ein Tipp auf ⚙ in der Tastatur öffnet ihn. Dort tippst du auf das Teil, das du ändern willst: Hintergrund, Vorschlagsleiste, Buchstaben, Sondertasten, Leertaste, Enter oder eine einzelne Taste („Nur diese Taste ändern“).
   - **Farbe:** freie Farbe, Durchsichtigkeit, Verlauf in eine zweite Farbe mit eigener Durchsichtigkeit und Richtung.
@@ -22,7 +22,7 @@ Eigene Android-Tastatur. Sie lässt sich frei gestalten und hat eine KI, die nur
   - **Aufbau:** Höhe (auch per Ziehen am blauen Strich), Abstände, Zahlenreihe, Einhand-Modus, Tasten-Popup.
   - Dazu Rückgängig/Wiederherstellen, Stil kopieren/einfügen, Zurücksetzen, beliebig viele gespeicherte Designs zum Durchwischen.
 - **KI auf dem Handy, ohne Internet:**
-  - Wortvorschläge, automatische Korrektur (⌫ macht sie rückgängig), richtige Großschreibung von Nomen („haus“ → „Haus“), „schoen“ → „schön“.
+  - Wortvorschläge, automatische Korrektur (⌫ macht sie rückgängig), ß über langes Drücken auf s, richtige Großschreibung von Nomen („haus“ → „Haus“), „schoen“ → „schön“.
   - Nächstes Wort und Satz weiterschreiben aus dem, was du oft schreibst.
   - Wischen zum Schreiben.
   - 21 Sprachen: Deutsch, Englisch, Französisch, Spanisch, Italienisch, Türkisch, Niederländisch, Portugiesisch, Polnisch, Schwedisch, Dänisch, Norwegisch, Finnisch, Tschechisch, Kroatisch, Rumänisch, Ungarisch, Russisch, Ukrainisch, Griechisch, Arabisch. Jede mit eigener Tastenbelegung. Mehrere gleichzeitig einschalten, die KI erkennt, welche du gerade schreibst; 🌐 wechselt.

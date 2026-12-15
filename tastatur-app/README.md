@@ -14,7 +14,7 @@ Eigene Android-Tastatur. Sie lässt sich frei gestalten und hat eine KI, die nur
   - **Glas:** Glas-Stärke und Durchsichtigkeit.
   - **Form:** Ecken-Rundung, Rand-Dicke, Randfarbe, Rand-Verlauf (z.B. Chrom).
   - **Schrift:** 11 Schriftarten (u.a. Schreibmaschine, Pixel, Handschrift, Plakat, Zukunft), Größe, Dicke, Schräge, Breite, Farbe.
-  - **Zeichen:** Jede Taste auf jeder Seite (Buchstaben, Zahlen & Zeichen, Zeichen 2, Ziffernblock, Telefon, Emojis): Beschriftung, was sie tippt (auch ganze Wörter), Breite oder ganz ausblenden. Ganze Reihen umschreiben, eigene Reihe oben, Anordnung (QWERTZ, QWERTY, AZERTY …), IMMER GROSS / immer klein, Symbole gezeichnet oder als Text, Emoji-Taste und Werkzeugleiste an/aus.
+  - **Zeichen:** Jede Taste auf jeder Seite (Buchstaben, Zahlen & Zeichen, Zeichen 2, Ziffernblock, Telefon, Emojis): Beschriftung, was sie tippt (auch ganze Wörter), Breite, Größe, Höhe der Reihe oder ganz ausblenden. Die ausgewählte Taste lässt sich in der Vorschau auch direkt mit dem Finger größer/kleiner ziehen. Ganze Reihen umschreiben, eigene Reihe oben, Anordnung (QWERTZ, QWERTY, AZERTY …), IMMER GROSS / immer klein, Symbole gezeichnet oder als Text, Emoji-Taste und Werkzeugleiste an/aus.
   - **Effekte:** Schatten, Leuchten.
   - **Aufbau:** Höhe (auch per Ziehen am blauen Strich), Abstände, Zahlenreihe, Einhand-Modus, Tasten-Popup.
   - Dazu Rückgängig/Wiederherstellen, Stil kopieren/einfügen, Zurücksetzen, beliebig viele gespeicherte Designs zum Durchwischen.

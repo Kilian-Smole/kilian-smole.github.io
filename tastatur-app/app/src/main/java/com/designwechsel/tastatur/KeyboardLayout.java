@@ -22,6 +22,8 @@ public class KeyboardLayout {
         public String baseId;     // Kennung, bleibt auch bei eigener Beschriftung gleich
         public boolean customLabel;
         public int page;          // für Emoji-Kategorien
+        public float size = 1f;   // sichtbare Größe im eigenen Platz (0.3 bis 1)
+        public float rowScale = 1f; // Höhe der Reihe (1 = normal)
         // berechnete Position in Pixeln
         public float x, y, w, h;
 
@@ -175,10 +177,34 @@ public class KeyboardLayout {
                 }
             }
         }
+        // Reihenhöhe und Tastengröße
+        for (int ri = 0; ri < k.rows.size(); ri++) {
+            float rs = pct(d.heights.get(mode + ":" + ri), 1f);
+            for (Key key : k.rows.get(ri)) {
+                key.rowScale = Math.max(0.4f, Math.min(2.5f, rs));
+                key.size = Math.max(0.3f, Math.min(1f, pct(d.sizes.get(key.id()), 1f)));
+            }
+        }
         // ausgeblendete Tasten (Breite 0) entfernen
         for (List<Key> r : k.rows) r.removeIf(key -> key.units <= 0.01f);
         k.rows.removeIf(List::isEmpty);
         return k;
+    }
+
+    private static float pct(String v, float def) {
+        if (v == null) return def;
+        try {
+            return Integer.parseInt(v) / 100f;
+        } catch (NumberFormatException e) {
+            return def;
+        }
+    }
+
+    /** Summe aller Reihenhöhen (1 = eine normale Reihe). */
+    public float totalRows() {
+        float t = 0;
+        for (List<Key> r : rows) t += r.isEmpty() ? 1f : r.get(0).rowScale;
+        return t;
     }
 
     /** Die Zeichen einer Reihe (für das Bearbeiten). */
@@ -379,6 +405,7 @@ public class KeyboardLayout {
         }
         float y = top;
         for (List<Key> r : rows) {
+            float rh = rowHeight * (r.isEmpty() ? 1f : r.get(0).rowScale);
             float total = 0;
             for (Key key : r) total += key.units;
             // fast volle Reihen füllen die Breite, kurze Reihen (z.B. "a s d ... l") stehen in der Mitte
@@ -394,10 +421,10 @@ public class KeyboardLayout {
                 key.x = x + gap / 2f;
                 key.y = y + gap / 2f;
                 key.w = key.units * unit - gap;
-                key.h = rowHeight - gap;
+                key.h = rh - gap;
                 x += key.units * unit;
             }
-            y += rowHeight;
+            y += rh;
         }
     }
 

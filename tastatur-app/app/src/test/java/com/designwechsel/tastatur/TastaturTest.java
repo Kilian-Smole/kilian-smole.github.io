@@ -151,6 +151,22 @@ public class TastaturTest {
         kv.setDesign(d);
         kv.setLayout(l);
         save(kv, "eigene_zeichen", 1080);
+        // verschieden große Tasten: Reihe höher, Leertaste breiter, einzelne Tasten kleiner
+        Design g = Design.preset("Glas dunkel");
+        g.heights.put(KeyboardLayout.LETTERS + ":0", "160");
+        g.heights.put(KeyboardLayout.LETTERS + ":3", "70");
+        g.widths.put("Leertaste", "180");
+        g.widths.put("Enter", "60");
+        g.sizes.put("e", "60");
+        g.sizes.put("x", "45");
+        g.widths.put("a", "200");
+        KeyboardLayout gl = KeyboardLayout.build(KeyboardLayout.LETTERS, KeyboardLayout.FIELD_TEXT, g, "↵");
+        assertEquals(1.6f, gl.rows.get(0).get(0).rowScale, 0.001f);
+        assertEquals(4.3f, gl.totalRows(), 0.001f);
+        kv = new KeyboardView(c);
+        kv.setDesign(g);
+        kv.setLayout(gl);
+        save(kv, "tastengroessen", 1080);
     }
 
     @Test

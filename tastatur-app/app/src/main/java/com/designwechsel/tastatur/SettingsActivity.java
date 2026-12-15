@@ -457,6 +457,7 @@ public class SettingsActivity extends Activity {
             public void onPartTapped(String p, KeyboardLayout.Key key) {
                 part = p;
                 partKey = key;
+                editPreview.setResizeKey(key != null && key.type >= 0 ? key.id() : null);
                 editPreview.setSelectedPart(part);
                 refreshParts();
                 refreshPanel();
@@ -465,6 +466,30 @@ public class SettingsActivity extends Activity {
             @Override
             public void onEditStart() {
                 remember();
+            }
+
+            @Override
+            public void onResizeStart(KeyboardLayout.Key k) {
+                remember();
+                resizeId = k.id();
+                resizeRow = rowKeyOf(k.id());
+                resizeStartW = intOf(design().widths.get(resizeId), 100);
+                resizeStartH = resizeRow == null ? 100 : intOf(design().heights.get(resizeRow), 100);
+            }
+
+            @Override
+            public void onResize(KeyboardLayout.Key k, float wf, float hf) {
+                int w = Math.max(20, Math.min(250, Math.round(resizeStartW * wf)));
+                if (w == 100) design().widths.remove(resizeId);
+                else design().widths.put(resizeId, String.valueOf(w));
+                if (resizeRow != null) {
+                    int h = Math.max(40, Math.min(250, Math.round(resizeStartH * hf)));
+                    if (h == 100) design().heights.remove(resizeRow);
+                    else design().heights.put(resizeRow, String.valueOf(h));
+                }
+                afterEdit();
+                handler.removeCallbacks(panelRefresher);
+                handler.postDelayed(panelRefresher, 350);
             }
 
             @Override
@@ -619,8 +644,30 @@ public class SettingsActivity extends Activity {
         refreshPanel();
     }
 
+    private String resizeId, resizeRow;
+    private int resizeStartW, resizeStartH;
+    private final Runnable panelRefresher = this::refreshPanel;
+
+    private static int intOf(String v, int def) {
+        try {
+            return v == null ? def : Integer.parseInt(v);
+        } catch (NumberFormatException e) {
+            return def;
+        }
+    }
+
+    /** "mode:reihe" der Reihe, in der die Taste liegt (oder null). */
+    private String rowKeyOf(String id) {
+        if (editPreview == null) return null;
+        List<List<KeyboardLayout.Key>> rows = editPreview.getKeyboardLayout().rows;
+        for (int i = 0; i < rows.size(); i++)
+            for (KeyboardLayout.Key k : rows.get(i)) if (id.equals(k.id())) return previewMode + ":" + i;
+        return null;
+    }
+
     private void afterEdit() {
         editPreview.setDesign(design());
+        editPreview.setResizeKey(partKey != null && partKey.type >= 0 ? partKey.id() : null);
         editPreview.setLayout(KeyboardLayout.build(previewMode, KeyboardLayout.FIELD_TEXT, design(), "↵", 0, Store.activeLanguage(this)));
         editPreview.setSelectedPart(part);
         changed();
@@ -814,11 +861,24 @@ public class SettingsActivity extends Activity {
                 if (d.widths.containsKey(id)) w = Integer.parseInt(d.widths.get(id));
             } catch (NumberFormatException ignored) {
             }
+            panel.addView(Ui.text(this, "Tipp: Halte die ausgewählte Taste in der Vorschau fest und ziehe – nach rechts/links für die Breite, nach unten/oben für die Höhe.", 13, Ui.BLUE, false));
             panel.addView(Ui.slider(this, "Breite (0 = Taste ausblenden)", 0, 250, w, " %", v -> {
                 if (v == 100) d.widths.remove(id);
                 else d.widths.put(id, String.valueOf(v));
                 afterEdit();
             }, this::remember));
+            panel.addView(Ui.slider(this, "Größe der Taste (in ihrem Platz)", 30, 100, intOf(d.sizes.get(id), 100), " %", v -> {
+                if (v == 100) d.sizes.remove(id);
+                else d.sizes.put(id, String.valueOf(v));
+                afterEdit();
+            }, this::remember));
+            final String hk = rowKeyOf(id);
+            if (hk != null)
+                panel.addView(Ui.slider(this, "Höhe dieser Reihe", 40, 250, intOf(d.heights.get(hk), 100), " %", v -> {
+                    if (v == 100) d.heights.remove(hk);
+                    else d.heights.put(hk, String.valueOf(v));
+                    afterEdit();
+                }, this::remember));
             // Reihe, in der die Taste liegt
             KeyboardLayout kl = editPreview.getKeyboardLayout();
             int ri = -1;
@@ -843,6 +903,7 @@ public class SettingsActivity extends Activity {
                 d.labels.remove(id);
                 d.outputs.remove(id);
                 d.widths.remove(id);
+                d.sizes.remove(id);
                 afterEdit();
                 refreshPanel();
             });
@@ -898,6 +959,8 @@ public class SettingsActivity extends Activity {
             d.outputs.clear();
             d.rows.clear();
             d.widths.clear();
+            d.heights.clear();
+            d.sizes.clear();
             d.extraRow = "";
             afterEdit();
             refreshPanel();

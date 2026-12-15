@@ -57,6 +57,10 @@ public class Design {
     public final Map<String, String> rows = new LinkedHashMap<>();
     /** Breite einzelner Tasten in Prozent (0 = ausgeblendet). */
     public final Map<String, String> widths = new LinkedHashMap<>();
+    /** Höhe einer Reihe in Prozent ("mode:reihe" -> Prozent). */
+    public final Map<String, String> heights = new LinkedHashMap<>();
+    /** Sichtbare Größe einer Taste in ihrem Platz in Prozent (Kennung -> Prozent). */
+    public final Map<String, String> sizes = new LinkedHashMap<>();
 
     public static String groupName(String part) {
         switch (part) {
@@ -118,6 +122,8 @@ public class Design {
         o.put("outputs", new JSONObject(outputs));
         o.put("rows", new JSONObject(rows));
         o.put("widths", new JSONObject(widths));
+        o.put("heights", new JSONObject(heights));
+        o.put("sizes", new JSONObject(sizes));
         return o;
     }
 
@@ -151,6 +157,8 @@ public class Design {
         readMap(o.optJSONObject("outputs"), d.outputs);
         readMap(o.optJSONObject("rows"), d.rows);
         readMap(o.optJSONObject("widths"), d.widths);
+        readMap(o.optJSONObject("heights"), d.heights);
+        readMap(o.optJSONObject("sizes"), d.sizes);
         for (String g : GROUPS) d.styleFor(g, null);
         return d;
     }

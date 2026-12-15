@@ -53,6 +53,9 @@ public class KeyboardView extends View {
         public void onOneHand(int mode) {}
         /** Werkzeug in der Leiste: "clipboard", "emoji", "mic", "onehand". */
         public void onTool(String tool) {}
+        /** Bearbeiten: ausgewählte Taste wird mit dem Finger gezogen (Faktor zur Startgröße). */
+        public void onResizeStart(KeyboardLayout.Key k) {}
+        public void onResize(KeyboardLayout.Key k, float widthFactor, float heightFactor) {}
     }
 
     public static final String[] TOOLS = {"clipboard", "emoji", "mic", "onehand"};
@@ -215,7 +218,7 @@ public class KeyboardView extends View {
     @Override
     protected void onMeasure(int wSpec, int hSpec) {
         int w = MeasureSpec.getSize(wSpec);
-        float h = editHandle() + barHeight() + layout.rows.size() * rowHeight() + dp(design.padding) * 2 + getPaddingBottom();
+        float h = editHandle() + barHeight() + layout.totalRows() * rowHeight() + dp(design.padding) * 2 + getPaddingBottom();
         setMeasuredDimension(w, (int) Math.ceil(h));
     }
 
@@ -463,6 +466,7 @@ public class KeyboardView extends View {
         if (k.type < 0) return;
         Style s = design.styleFor(k.group, k.id());
         r.set(k.x, k.y, k.x + k.w, k.y + k.h);
+        if (k.size < 1f) r.inset(k.w * (1 - k.size) / 2f, k.h * (1 - k.size) / 2f);
         drawShape(c, r, s, pressed, false);
         String icon = iconFor(k);
         if (k.type == KeyboardLayout.SHIFT && shift > 0 && icon == null) {
@@ -473,7 +477,7 @@ public class KeyboardView extends View {
             c.drawRoundRect(r, cr, cr, fill);
         }
         if (icon != null) {
-            float size = Math.min(k.h * 0.42f, dp(s.textSize) * 1.05f);
+            float size = Math.min(k.h * 0.42f, dp(s.textSize) * 1.05f) * k.size;
             Icons.draw(c, icon, r.centerX(), r.centerY(), size, s.textColor, k.type == KeyboardLayout.SHIFT && shift > 0);
             return;
         }
@@ -483,8 +487,8 @@ public class KeyboardView extends View {
         if (k.type == KeyboardLayout.SPACE) scale = 1f;
         else if (label.length() > 2 && k.type != KeyboardLayout.CHAR) scale = 0.62f;
         else if (label.length() > 2) scale = 0.7f;
-        setupText(s, scale);
-        while (text.measureText(label) > k.w * 0.9f && text.getTextSize() > dp(8)) text.setTextSize(text.getTextSize() * 0.9f);
+        setupText(s, scale * k.size);
+        while (text.measureText(label) > r.width() * 0.9f && text.getTextSize() > dp(8)) text.setTextSize(text.getTextSize() * 0.9f);
         if (s.glow > 0) text.setShadowLayer(dp(6) * s.glow / 100f, 0, 0, s.borderColor | 0xFF000000);
         float y = r.centerY() - (text.descent() + text.ascent()) / 2f;
         c.drawText(label, r.centerX(), y, text);
@@ -903,10 +907,35 @@ public class KeyboardView extends View {
 
     // ------------------------------------------------------------------ Bearbeiten
 
+    private String resizeKeyId;
+    private KeyboardLayout.Key resizing;
+    private float resizeX, resizeY, resizeW, resizeH;
+    private boolean resized;
+
+    /** Diese Taste lässt sich im Editor mit dem Finger größer/kleiner ziehen. */
+    public void setResizeKey(String id) {
+        resizeKeyId = id;
+    }
+
     private boolean editTouch(MotionEvent e) {
         float x = e.getX(), y = e.getY();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                resizing = null;
+                resized = false;
+                if (resizeKeyId != null) {
+                    for (List<KeyboardLayout.Key> row : layout.rows)
+                        for (KeyboardLayout.Key k : row)
+                            if (k.type >= 0 && resizeKeyId.equals(k.id()) && k.contains(x, y)) resizing = k;
+                    if (resizing != null) {
+                        resizeX = x;
+                        resizeY = y;
+                        resizeW = Math.max(1, resizing.w);
+                        resizeH = Math.max(1, resizing.h);
+                        getParent().requestDisallowInterceptTouchEvent(true);
+                        return true;
+                    }
+                }
                 if (y < editHandle() + dp(6)) {
                     heightDragStartY = y;
                     heightDragStartPct = design.heightPct;
@@ -915,6 +944,20 @@ public class KeyboardView extends View {
                 }
                 return true;
             case MotionEvent.ACTION_MOVE:
+                if (resizing != null) {
+                    float dx = x - resizeX, dy = y - resizeY;
+                    if (!resized && Math.hypot(dx, dy) > dp(8)) {
+                        resized = true;
+                        listener.onResizeStart(resizing);
+                    }
+                    if (resized) {
+                        // nach rechts ziehen = breiter, nach unten ziehen = höher
+                        float wf = Math.max(0.2f, (resizeW + dx * 2) / resizeW);
+                        float hf = Math.max(0.3f, (resizeH + dy * 2) / resizeH);
+                        listener.onResize(resizing, wf, hf);
+                    }
+                    return true;
+                }
                 if (heightDragStartY >= 0) {
                     float rows = Math.max(1, layout.rows.size());
                     float dy = heightDragStartY - y;
@@ -924,6 +967,11 @@ public class KeyboardView extends View {
                 }
                 return true;
             case MotionEvent.ACTION_UP:
+                if (resizing != null && resized) {
+                    resizing = null;
+                    return true;
+                }
+                resizing = null;
                 if (heightDragStartY >= 0) {
                     heightDragStartY = -1;
                     return true;

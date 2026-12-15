@@ -478,7 +478,7 @@ public class KeyboardView extends View {
         }
         if (icon != null) {
             float size = Math.min(k.h * 0.42f, dp(s.textSize) * 1.05f) * k.size;
-            Icons.draw(c, icon, r.centerX(), r.centerY(), size, s.textColor, k.type == KeyboardLayout.SHIFT && shift > 0);
+            Icons.draw(c, icon, r.centerX(), r.centerY(), size, s.textColor, k.type == KeyboardLayout.SHIFT && (shift > 0 || design.filledIcons));
             return;
         }
         String label = labelFor(k);

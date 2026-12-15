@@ -49,6 +49,8 @@ public class Design {
     public boolean toolbar = true;
     /** Farbe der Auswahl beim langen Drücken (0 = wie die Enter-Taste). */
     public int highlight = 0;
+    /** Symbole (z.B. ⇧) immer ausgefüllt zeichnen. */
+    public boolean filledIcons = false;
     /** Eigene Zeile oben, Zeichen mit Leerzeichen getrennt (z.B. "😂 ❤️ 👍 :) #"). */
     public String extraRow = "";
     /** Eigene Beschriftung pro Taste (Kennung -> Text). */
@@ -120,6 +122,7 @@ public class Design {
         o.put("emojiKey", emojiKey);
         o.put("toolbar", toolbar);
         o.put("highlight", highlight);
+        o.put("filledIcons", filledIcons);
         o.put("extraRow", extraRow);
         o.put("labels", new JSONObject(labels));
         o.put("outputs", new JSONObject(outputs));
@@ -156,6 +159,7 @@ public class Design {
         d.emojiKey = o.optBoolean("emojiKey", d.emojiKey);
         d.toolbar = o.optBoolean("toolbar", d.toolbar);
         d.highlight = o.optInt("highlight", d.highlight);
+        d.filledIcons = o.optBoolean("filledIcons", d.filledIcons);
         d.extraRow = o.optString("extraRow", d.extraRow);
         readMap(o.optJSONObject("labels"), d.labels);
         readMap(o.optJSONObject("outputs"), d.outputs);
@@ -329,6 +333,9 @@ public class Design {
                 d.keyLayout = "qwerty";
                 d.gap = 8;
                 d.heightPct = 112;
+                d.filledIcons = true;
+                d.labels.put("?123", "123");
+                d.widths.put("🌐", "0");
                 break;
             }
             case "Neon":

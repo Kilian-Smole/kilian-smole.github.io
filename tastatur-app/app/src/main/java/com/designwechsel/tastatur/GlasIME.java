@@ -37,6 +37,11 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
     private final StringBuilder composing = new StringBuilder();
     private int mode = KeyboardLayout.LETTERS;
     private int emojiPage = 0;
+    /** Vorschläge im Hintergrund berechnen (in Tests aus). */
+    boolean asyncSuggest = true;
+    private final String[] lastWords = new String[3];
+    private final java.util.concurrent.ExecutorService worker = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final android.os.Handler mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private String lang = "de";
     private int baseMode = KeyboardLayout.LETTERS;
     private int field = KeyboardLayout.FIELD_TEXT;
@@ -229,7 +234,7 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
         view.setLayout(KeyboardLayout.build(mode, field, design, enterLabel, emojiPage, lang));
         view.setShift(shift);
         view.setLanguage(lang);
-        view.setSpaceLabel(Sprachen.name(lang));
+        view.setSpaceLabel(spaceLabel());
     }
 
     @Override
@@ -314,6 +319,16 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
         if (brain != null) brain.prefer(lang);
         rebuild();
         updateChips();
+    }
+
+    /** Leertaste: alle aktiven Sprachen, die gerade aktive zuerst (bei zwei Sprachen beide). */
+    String spaceLabel() {
+        String[] all = Store.languages(this);
+        if (all.length == 2) {
+            String other = all[0].equals(lang) ? all[1] : all[0];
+            return Sprachen.name(lang) + " · " + Sprachen.name(other);
+        }
+        return Sprachen.name(lang);
     }
 
     String language() {
@@ -614,8 +629,27 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
             if (lastSwipe != null && typed.isEmpty() && !swipeAlts.isEmpty()) {
                 for (int i = 0; i < swipeAlts.size() && i < 3; i++) words[i == 0 ? 1 : (i == 1 ? 0 : 2)] = swipeAlts.get(i);
             } else {
-                Predictor.Result r = brain.suggest(typed, prev);
-                System.arraycopy(r.slots, 0, words, 0, 3);
+                Predictor.Result r;
+                if (!asyncSuggest || brain.hasResult(typed, prev)) {
+                    r = brain.suggest(typed, prev);
+                } else {
+                    // im Hintergrund rechnen, damit die Tasten nie warten; solange die alten Vorschläge zeigen
+                    final String t = typed, pv = prev;
+                    final Predictor b = brain;
+                    worker.execute(() -> {
+                        b.suggest(t, pv);
+                        mainHandler.post(() -> {
+                            if (composing.toString().equals(t)) updateChips();
+                        });
+                    });
+                    r = null;
+                }
+                if (r == null) {
+                    System.arraycopy(lastWords, 0, words, 0, 3);
+                } else {
+                    System.arraycopy(r.slots, 0, words, 0, 3);
+                    System.arraycopy(r.slots, 0, lastWords, 0, 3);
+                }
                 literalLeft = !typed.isEmpty() && typed.equals(words[0]);
                 if (typed.isEmpty() && Store.flag(this, Store.PHRASE)) {
                     String phrase = brain.phrase(prev, 3);
@@ -650,7 +684,7 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
         List<KeyboardView.Chip> list = new ArrayList<>();
         for (KeyboardView.Chip c : slots) list.add(c);
         view.setChips(list);
-        view.setSpaceLabel(Sprachen.name(lang));
+        view.setSpaceLabel(spaceLabel());
     }
 
     private String recentClip() {

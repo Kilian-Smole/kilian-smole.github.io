@@ -174,6 +174,43 @@ public class TastaturTest {
     }
 
     @Test
+    public void kiKorrigiert() throws Exception {
+        Context c = ApplicationProvider.getApplicationContext();
+        waitBrain(c);
+        Predictor p = Brain.get(c);
+        String[][] cases = {
+                {"rechtschreibfehler", "Rechtschreibfehler"}, {"rechtschreibfeler", "Rechtschreibfehler"},
+                {"vieleicht", "vielleicht"}, {"warscheinlich", "wahrscheinlich"}, {"intressant", "interessant"},
+                {"nähmlich", "nämlich"}, {"wiso", "wieso"}, {"haus", "Haus"}, {"standart", "standard"},
+                {"fahrad", "Fahrrad"}, {"geburtstagsfeier", "Geburtstagsfeier"}, {"hausaufgaben", "Hausaufgaben"},
+                {"schuhle", "Schule"}, {"becuase", "because"}, {"definately", "definitely"}, {"freuen", null},
+                {"wenn", null}, {"aber", null}, {"warscheinlch", "wahrscheinlich"}, {"entschuldigung", "Entschuldigung"},
+                {"handyhülle", "Handyhülle"}, {"schulbuss", "Schulbus"}};
+        int ok = 0;
+        StringBuilder report = new StringBuilder();
+        for (String[] t : cases) {
+            Predictor.Result r = p.suggest(t[0], "ich");
+            boolean good = t[1] == null ? r.autoCorrect == null : t[1].equalsIgnoreCase(r.autoCorrect == null ? "" : r.autoCorrect) && (t[1].equals("standard") || t[1].equals(r.autoCorrect));
+            if (good) ok++;
+            report.append(good ? "✓ " : "✗ ").append(t[0]).append(" -> ").append(r.autoCorrect).append(" | ").append(java.util.Arrays.toString(r.slots)).append('\n');
+        }
+        long t0 = System.nanoTime();
+        String[] words = {"rechtschreibfeler", "warscheinlch", "schulbuss", "hallo", "ichhabe", "geburtstagsfeiet", "a", "zusammenfasung"};
+        int calls = 0;
+        // wie beim echten Tippen: jeder Anfang des Wortes einmal
+        for (String w : words) for (int n = 1; n <= w.length(); n++) {
+            p.suggest(w.substring(0, n), "ich");
+            calls++;
+        }
+        report.append("Zeit pro Vorschlag: ").append((System.nanoTime() - t0) / 1000000.0 / calls).append(" ms\n");
+        System.out.println("KI-Test " + ok + "/" + cases.length + "\n" + report);
+        try (java.io.FileWriter fw = new java.io.FileWriter(new File(OUT, "ki.txt"))) {
+            fw.write("KI-Test " + ok + "/" + cases.length + "\n" + report);
+        }
+        assertTrue("KI-Test " + ok + "/" + cases.length + "\n" + report, ok >= cases.length - 3);
+    }
+
+    @Test
     public void sprachenWechseln() throws Exception {
         Context c = ApplicationProvider.getApplicationContext();
         Store.setLanguages(c, java.util.Arrays.asList("de", "en", "ru"));
@@ -235,6 +272,7 @@ public class TastaturTest {
         Context c = ApplicationProvider.getApplicationContext();
         waitBrain(c);
         TestIme ime = Robolectric.buildService(TestIme.class).create().get();
+        ime.asyncSuggest = false;
         ime.edit = new EditText(c);
         ime.edit.setInputType(inputType);
         EditorInfo out = new EditorInfo();

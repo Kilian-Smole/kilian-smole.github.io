@@ -22,6 +22,8 @@ Eigene Android-Tastatur. Sie lässt sich frei gestalten und hat eine KI, die nur
   - **Aufbau:** Höhe (auch per Ziehen am blauen Strich), Abstände, Zahlenreihe, Einhand-Modus, Tasten-Popup.
   - Dazu Rückgängig/Wiederherstellen, Stil kopieren/einfügen, Zurücksetzen, beliebig viele gespeicherte Designs zum Durchwischen.
 - **KI auf dem Handy, ohne Internet:**
+  - Erkennt zusammengesetzte Wörter („rechtschreibfehler“ → „Rechtschreibfehler“, auch mit Tippfehler), korrigiert bis zu 2 Fehler pro Wort, kennt Nachbartasten und typische Verwechslungen (ie/ei, dt/t, ss/ß, doppelte Buchstaben).
+  - Großschreibung aus dem deutschen Hunspell-Wörterbuch (igerman98, GPL): „wenn“ bleibt klein, „Haus“ wird groß.
   - Wortvorschläge, automatische Korrektur (⌫ macht sie rückgängig), ß über langes Drücken auf s, richtige Großschreibung von Nomen („haus“ → „Haus“), „schoen“ → „schön“.
   - Nächstes Wort und Satz weiterschreiben aus dem, was du oft schreibst.
   - Wischen zum Schreiben.

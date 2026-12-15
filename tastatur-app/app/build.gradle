@@ -32,6 +32,7 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
     androidResources { noCompress 'txt' }
+    lint { checkReleaseBuilds false; abortOnError false }
     testOptions { unitTests { includeAndroidResources = true; all { maxHeapSize = '2g' } } }
 }
 

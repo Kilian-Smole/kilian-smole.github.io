@@ -5,9 +5,9 @@ import java.util.List;
 
 /** Tastenanordnungen: Buchstaben (QWERTZ), Zeichen, Zahlen und Telefon. */
 public class KeyboardLayout {
-    public static final int CHAR = 0, SHIFT = 1, DELETE = 2, MODE = 3, SPACE = 4, ENTER = 5, GLOBE = 6, MODE2 = 7, ABC = 8;
+    public static final int CHAR = 0, SHIFT = 1, DELETE = 2, MODE = 3, SPACE = 4, ENTER = 5, GLOBE = 6, MODE2 = 7, ABC = 8, EMOJI = 9, CATEGORY = 10;
 
-    public static final int LETTERS = 0, SYMBOLS = 1, SYMBOLS2 = 2, NUMBER = 3, PHONE = 4;
+    public static final int LETTERS = 0, SYMBOLS = 1, SYMBOLS2 = 2, NUMBER = 3, PHONE = 4, EMOJIS = 5;
 
     /** Feldarten, die die Anordnung beeinflussen. */
     public static final int FIELD_TEXT = 0, FIELD_EMAIL = 1, FIELD_URL = 2;
@@ -19,6 +19,9 @@ public class KeyboardLayout {
         public float units;       // relative Breite
         public String group;      // Stil-Gruppe
         public String[] alts;     // lange drücken
+        public String baseId;     // Kennung, bleibt auch bei eigener Beschriftung gleich
+        public boolean customLabel;
+        public int page;          // für Emoji-Kategorien
         // berechnete Position in Pixeln
         public float x, y, w, h;
 
@@ -31,14 +34,18 @@ public class KeyboardLayout {
             this.alts = alts;
         }
 
-        /** Kennung für Einzeltasten-Stile. */
+        /** Kennung für Einzeltasten-Stile und eigene Zeichen. */
         public String id() {
+            if (baseId != null) return baseId;
             switch (type) {
                 case SHIFT: return "⇧";
                 case DELETE: return "⌫";
                 case SPACE: return "Leertaste";
                 case ENTER: return "Enter";
                 case GLOBE: return "🌐";
+                case EMOJI: return "Emoji";
+                case MODE: return "?123";
+                case ABC: return "ABC";
                 default: return label.toLowerCase();
             }
         }
@@ -108,8 +115,88 @@ public class KeyboardLayout {
         return new Key(label, "\n", ENTER, 2f, Design.ENTER, null);
     }
 
-    public static KeyboardLayout build(int mode, int field, boolean numberRow, String enterLabel) {
+    /** Baut die Anordnung und setzt eigene Beschriftungen/Zeichen aus dem Design ein. */
+    public static KeyboardLayout build(int mode, int field, Design d, String enterLabel) {
+        return build(mode, field, d, enterLabel, 0);
+    }
+
+    public static KeyboardLayout build(int mode, int field, Design d, String enterLabel, int emojiPage) {
+        return build(mode, field, d, enterLabel, emojiPage, "de");
+    }
+
+    /** @param lang aktive Sprache: bestimmt die Belegung, wenn das Design "Passend zur Sprache" hat. */
+    public static KeyboardLayout build(int mode, int field, Design d, String enterLabel, int emojiPage, String lang) {
+        KeyboardLayout k = raw(mode, field, d, enterLabel, emojiPage, lang);
+        // eigene Reihen: nur die Zeichen-Tasten werden ersetzt, Sondertasten am Rand bleiben
+        if (mode != EMOJIS) {
+            for (int ri = 0; ri < k.rows.size(); ri++) {
+                String ov = d.rows.get(mode + ":" + ri);
+                if (ov == null || ov.trim().isEmpty()) continue;
+                List<Key> r = k.rows.get(ri);
+                boolean hasSpace = false;
+                for (Key key : r) if (key.type == SPACE) hasSpace = true;
+                if (hasSpace) continue;
+                int first = -1, last = -1;
+                for (int i = 0; i < r.size(); i++) if (r.get(i).type == CHAR) { if (first < 0) first = i; last = i; }
+                List<Key> nr = new ArrayList<>(r.subList(0, Math.max(first, 0)));
+                String group = first >= 0 ? r.get(first).group : Design.LETTERS;
+                for (String t : ov.trim().split("\\s+")) {
+                    Key nk = alts(t);
+                    nk.group = group;
+                    nr.add(nk);
+                }
+                if (last >= 0) nr.addAll(r.subList(last + 1, r.size()));
+                k.rows.set(ri, nr);
+            }
+        }
+        for (List<Key> r : k.rows) {
+            for (Key key : r) {
+                key.baseId = key.id();
+                String lab = d.labels.get(key.baseId);
+                if (lab != null && !lab.isEmpty()) {
+                    key.label = lab;
+                    key.customLabel = true;
+                }
+                String wd = d.widths.get(key.baseId);
+                if (wd != null) {
+                    try {
+                        key.units = key.units * Integer.parseInt(wd) / 100f;
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+                String out = d.outputs.get(key.baseId);
+                if (out != null && !out.isEmpty() && (key.type == CHAR || key.type == SPACE)) {
+                    key.text = out;
+                    key.type = CHAR;
+                    if (!key.customLabel) {
+                        key.label = out;
+                        key.customLabel = true;
+                    }
+                }
+            }
+        }
+        // ausgeblendete Tasten (Breite 0) entfernen
+        for (List<Key> r : k.rows) r.removeIf(key -> key.units <= 0.01f);
+        k.rows.removeIf(List::isEmpty);
+        return k;
+    }
+
+    /** Die Zeichen einer Reihe (für das Bearbeiten). */
+    public String rowText(int ri) {
+        if (ri < 0 || ri >= rows.size()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (Key key : rows.get(ri)) {
+            if (key.type != CHAR || key.text == null) continue;
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(key.text);
+        }
+        return sb.toString();
+    }
+
+    private static KeyboardLayout raw(int mode, int field, Design d, String enterLabel, int emojiPage, String lang) {
+        boolean numberRow = d.numberRow;
         KeyboardLayout k = new KeyboardLayout(mode);
+        if (mode == EMOJIS) return emojis(k, emojiPage);
         switch (mode) {
             case NUMBER: {
                 k.rows.add(row("1 2 3 -"));
@@ -146,7 +233,7 @@ public class KeyboardLayout {
                 r3.addAll(row("* \" ' : ; ! ?"));
                 r3.add(sp("⌫", DELETE, 1.5f));
                 k.rows.add(r3);
-                k.rows.add(bottom(field, "ABC", enterLabel));
+                k.rows.add(bottom(field, "ABC", enterLabel, d.emojiKey));
                 return k;
             }
             case SYMBOLS2: {
@@ -157,38 +244,53 @@ public class KeyboardLayout {
                 r3.addAll(row("% © ® ™ [ ] < >"));
                 r3.add(sp("⌫", DELETE, 1.5f));
                 k.rows.add(r3);
-                k.rows.add(bottom(field, "ABC", enterLabel));
+                k.rows.add(bottom(field, "ABC", enterLabel, d.emojiKey));
                 return k;
             }
             default: {
+                if (d.extraRow != null && !d.extraRow.trim().isEmpty()) {
+                    List<Key> er = new ArrayList<>();
+                    for (String t : d.extraRow.trim().split("\\s+")) er.add(new Key(t, t, CHAR, 1f, Design.SPECIAL, null));
+                    k.rows.add(er);
+                }
                 if (numberRow) {
                     List<Key> nr = row("1 2 3 4 5 6 7 8 9 0");
                     for (Key key : nr) key.group = Design.SPECIAL;
                     k.rows.add(nr);
                 }
-                k.rows.add(row("q w e r t z u i o p ü"));
-                k.rows.add(row("a s d f g h j k l ö ä"));
+                String lay = d.keyLayout == null || d.keyLayout.isEmpty() || d.keyLayout.equals("auto") ? Sprachen.layout(lang) : d.keyLayout;
+                String[] lr = Sprachen.rows(lay);
+                k.rows.add(row(lr[0]));
+                k.rows.add(row(lr[1]));
+                boolean qwertz = lay.equals("qwertz");
                 List<Key> r3 = new ArrayList<>();
-                r3.add(sp("⇧", SHIFT, 1.6f));
-                r3.addAll(row("y x c v b n m"));
-                if (field == FIELD_EMAIL) r3.add(ch("-", "_"));
-                else r3.add(ch("ß"));
-                r3.add(sp("⌫", DELETE, 1.6f));
+                List<Key> letters3 = row(lr[2]);
+                int n3 = letters3.size() + (qwertz ? 1 : 0);
+                float sw = n3 >= 9 ? 1.2f : (n3 >= 8 ? 1.6f : 1.5f);
+                r3.add(sp("⇧", SHIFT, sw));
+                r3.addAll(letters3);
+                if (qwertz) {
+                    if (field == FIELD_EMAIL) r3.add(ch("-", "_"));
+                    else r3.add(ch("ß"));
+                }
+                r3.add(sp("⌫", DELETE, sw));
                 k.rows.add(r3);
-                k.rows.add(bottom(field, "?123", enterLabel));
+                k.rows.add(bottom(field, "?123", enterLabel, d.emojiKey));
                 return k;
             }
         }
     }
 
-    private static List<Key> bottom(int field, String modeLabel, String enterLabel) {
+    private static List<Key> bottom(int field, String modeLabel, String enterLabel, boolean emojiKey) {
         List<Key> r = new ArrayList<>();
         r.add(sp(modeLabel, modeLabel.equals("ABC") ? ABC : MODE, 1.6f));
+        if (emojiKey) r.add(sp("☺", EMOJI, 1.1f));
         if (field == FIELD_EMAIL) r.add(ch("@"));
         else if (field == FIELD_URL) r.add(ch("/"));
         else r.add(ch(",", ";", ":", "\"", "'"));
         r.add(sp("🌐", GLOBE, 1.1f));
-        Key space = new Key("", " ", SPACE, field == FIELD_TEXT ? 4.7f : 3.7f, Design.SPACE, null);
+        float spaceW = (field == FIELD_TEXT ? 4.7f : 3.7f) - (emojiKey ? 1.1f : 0f);
+        Key space = new Key("", " ", SPACE, spaceW, Design.SPACE, null);
         r.add(space);
         if (field == FIELD_EMAIL || field == FIELD_URL) r.add(ch(field == FIELD_EMAIL ? ".de" : ".com", ".de", ".com", ".at", ".ch", ".org", ".net"));
         r.add(period());
@@ -196,15 +298,98 @@ public class KeyboardLayout {
         return r;
     }
 
+    // ------------------------------------------------------------------ Emojis
+
+    public static final String[] EMOJI_ICONS = {"😀", "❤️", "👍", "🐶", "🍕", "⚽", "🚗", "💡"};
+    public static final String[][] EMOJI_SETS = {
+            ("😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😝 😜 🤪 🤨 🧐 🤓 😎 🥸 🤩 🥳 "
+                    + "😏 😒 😞 😔 😟 😕 🙁 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🤭 🤫 🤥 😶 "
+                    + "😐 😑 😬 🙄 😯 😦 😧 😮 😲 🥱 😴 🤤 😪 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕 🤑 🤠 😈 👿 👻 💀 🤡 💩 👽 🤖").split(" "),
+            ("❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 ☮️ ✝️ ☯️ ⭐ 🌟 ✨ ⚡ 🔥 💥 ☀️ 🌈 ❄️ 💧 "
+                    + "✅ ❌ ❓ ❗ 💯 🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪ 🟤 🔶 🔷").split(" "),
+            ("👍 👎 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ ✋ 🤚 🖐️ 🖖 👋 🤝 🙏 👏 🙌 👐 🤲 💪 🦾 ✍️ 💅 🤳 👀 👁️ 🧠 "
+                    + "👶 🧒 👦 👧 🧑 👨 👩 🧓 👴 👵 🙋 🙆 🙅 🤷 🤦 💁").split(" "),
+            ("🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🙈 🙉 🙊 🐔 🐧 🐦 🐤 🦆 🦅 🦉 🦄 🐝 🦋 🐌 🐞 🐢 🐍 "
+                    + "🦖 🐙 🦑 🦀 🐠 🐬 🐳 🦈 🐊 🐘 🦒 🐎 🐑 🐐 🌸 🌹 🌻 🌷 🌲 🌴 🍀 🍁").split(" "),
+            ("🍏 🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🥑 🥦 🥕 🌽 🥔 🥐 🍞 🥨 🧀 🥚 🍳 🥞 🥓 🍗 🌭 🍔 "
+                    + "🍟 🍕 🥪 🌮 🌯 🍝 🍜 🍣 🍦 🍩 🍪 🎂 🍰 🧁 🍫 🍬 🍭 🍿 🥤 🧃 ☕ 🍵 🥛").split(" "),
+            ("⚽ 🏀 🏈 ⚾ 🎾 🏐 🏉 🎱 🏓 🏸 🏒 ⛳ 🏹 🎣 🥊 🥋 🛹 🛼 ⛸️ 🎿 🏂 🏋️ 🤸 🚴 🏊 🏆 🥇 🥈 🥉 🎮 🕹️ 🎲 "
+                    + "🎯 🎳 🎸 🎹 🥁 🎤 🎧 🎬 🎨 🧩").split(" "),
+            ("🚗 🚕 🚙 🚌 🏎️ 🚓 🚑 🚒 🚚 🚜 🛴 🚲 🛵 🏍️ 🚂 🚆 ✈️ 🚀 🛸 🚁 ⛵ 🚤 🚢 ⚓ 🗺️ 🏠 🏡 🏫 🏥 🏰 🗼 🌍 "
+                    + "🏖️ 🏝️ ⛰️ 🌋 🏕️").split(" "),
+            ("💡 📱 💻 ⌨️ 🖥️ 🖨️ 📷 📺 📻 ⏰ ⌛ 🔋 🔌 💰 💳 💎 🔧 🔨 🛠️ ⚙️ 🔑 🔒 📌 📎 ✏️ 📝 📚 📖 🎁 🎈 🎉 🎊 "
+                    + "📦 📫 📅 🔔 🎵 🎶 ➕ ➖ ✖️ ➗").split(" ")};
+    public static final int EMOJI_PER_PAGE = 32;
+
+    /** Seiten: jede Kategorie hat eine oder mehrere Seiten zu je 32 Emojis. */
+    public static int[] pageStart() {
+        int[] start = new int[EMOJI_SETS.length + 1];
+        for (int i = 0; i < EMOJI_SETS.length; i++)
+            start[i + 1] = start[i] + (EMOJI_SETS[i].length + EMOJI_PER_PAGE - 1) / EMOJI_PER_PAGE;
+        return start;
+    }
+
+    public static int categoryOfPage(int page) {
+        int[] st = pageStart();
+        for (int i = 0; i < EMOJI_SETS.length; i++) if (page < st[i + 1]) return i;
+        return 0;
+    }
+
+    private static KeyboardLayout emojis(KeyboardLayout k, int page) {
+        int[] st = pageStart();
+        int total = st[EMOJI_SETS.length];
+        page = ((page % total) + total) % total;
+        int cat = categoryOfPage(page);
+        int from = (page - st[cat]) * EMOJI_PER_PAGE;
+        String[] set = EMOJI_SETS[cat];
+        for (int r = 0; r < 4; r++) {
+            List<Key> row = new ArrayList<>();
+            for (int c = 0; c < 8; c++) {
+                int i = from + r * 8 + c;
+                String e = i < set.length ? set[i] : "";
+                Key key = new Key(e, e, CHAR, 1f, Design.LETTERS, null);
+                if (e.isEmpty()) key.type = -1;
+                row.add(key);
+            }
+            k.rows.add(row);
+        }
+        List<Key> bottom = new ArrayList<>();
+        bottom.add(sp("ABC", ABC, 1.3f));
+        for (int i = 0; i < EMOJI_ICONS.length; i++) {
+            Key c = new Key(EMOJI_ICONS[i], null, CATEGORY, 1f, i == cat ? Design.ENTER : Design.SPECIAL, null);
+            c.page = st[i];
+            if (i == cat) c.page = page + 1 < st[i + 1] ? page + 1 : st[i]; // nochmal tippen = nächste Seite
+            bottom.add(c);
+        }
+        bottom.add(sp("⌫", DELETE, 1.3f));
+        k.rows.add(bottom);
+        k.emojiPage = page;
+        return k;
+    }
+
+    public int emojiPage = 0;
+
     /** Positionen berechnen. Jede Reihe füllt die volle Breite. */
     public void layout(float left, float top, float width, float rowHeight, float gap) {
+        float max = 0;
+        for (List<Key> r : rows) {
+            float t = 0;
+            for (Key key : r) t += key.units;
+            max = Math.max(max, t);
+        }
         float y = top;
         for (List<Key> r : rows) {
             float total = 0;
             for (Key key : r) total += key.units;
-            // kurze Reihen (z.B. mittlere Buchstabenreihe) behalten die Tastenbreite der vollen Reihe
-            float unit = width / Math.max(total, 1f);
-            float x = left;
+            // fast volle Reihen füllen die Breite, kurze Reihen (z.B. "a s d ... l") stehen in der Mitte
+            float unit, x;
+            if (total >= max * 0.92f) {
+                unit = width / Math.max(total, 1f);
+                x = left;
+            } else {
+                unit = width / Math.max(max, 1f);
+                x = left + (width - total * unit) / 2f;
+            }
             for (Key key : r) {
                 key.x = x + gap / 2f;
                 key.y = y + gap / 2f;
@@ -221,6 +406,7 @@ public class KeyboardLayout {
         float bestD = Float.MAX_VALUE;
         for (List<Key> r : rows) {
             for (Key k : r) {
+                if (k.type < 0) continue;
                 if (k.contains(x, y)) return k;
                 float cx = k.x + k.w / 2f, cy = k.y + k.h / 2f;
                 float d = (cx - x) * (cx - x) + (cy - y) * (cy - y);

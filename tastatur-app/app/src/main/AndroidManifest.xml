@@ -6,7 +6,7 @@
         android:label="Glas-Tastatur"
         android:icon="@drawable/ic_tastatur"
         android:allowBackup="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@style/Einstellungen">
 
         <activity
             android:name=".SettingsActivity"

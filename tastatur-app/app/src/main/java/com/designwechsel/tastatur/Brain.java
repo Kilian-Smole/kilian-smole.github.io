@@ -16,16 +16,39 @@ public final class Brain {
             predictor = new Predictor();
             final Context app = c.getApplicationContext();
             final Predictor p = predictor;
-            new Thread(() -> {
-                try {
-                    p.load(app.getAssets().open("words_de.txt"), app.getAssets().open("words_en.txt"));
-                } catch (Exception ignored) {
-                }
-                p.loadLearned(file(app));
-                ready = true;
-            }, "woerterbuch").start();
+            loadAsync(app, p, true);
         }
         return predictor;
+    }
+
+    private static void loadAsync(final Context app, final Predictor p, final boolean learned) {
+        new Thread(() -> {
+            String[] langs = Store.languages(app);
+            String first = Store.activeLanguage(app);
+            // aktive Sprache zuerst: gilt am Anfang als die wahrscheinlichste
+            String[] ordered = new String[langs.length];
+            ordered[0] = first;
+            int k = 1;
+            for (String l : langs) if (!l.equals(first)) ordered[k++] = l;
+            java.io.InputStream[] in = new java.io.InputStream[ordered.length];
+            try {
+                for (int i = 0; i < ordered.length; i++) in[i] = app.getAssets().open("words_" + ordered[i] + ".txt");
+                p.load(ordered, in);
+            } catch (Exception ignored) {
+            }
+            if (learned) p.loadLearned(file(app));
+            ready = true;
+        }, "woerterbuch").start();
+    }
+
+    /** Nach dem Ändern der Sprachen neu laden (Gelerntes bleibt). */
+    public static synchronized void reloadLanguages(Context c) {
+        if (predictor == null) {
+            get(c);
+            return;
+        }
+        ready = false;
+        loadAsync(c.getApplicationContext(), predictor, false);
     }
 
     public static boolean ready() {

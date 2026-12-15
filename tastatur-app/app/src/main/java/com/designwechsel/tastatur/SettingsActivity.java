@@ -55,7 +55,12 @@ public class SettingsActivity extends Activity {
     private LinearLayout panel;
     private LinearLayout partRow;
 
-    private static final String[] TABS = {"Farbe", "Glas", "Form", "Schrift", "Effekte", "Aufbau"};
+    private static final String[] TABS = {"Farbe", "Glas", "Form", "Schrift", "Effekte", "Zeichen", "Aufbau"};
+    private static final int TAB_CHARS = 5;
+    private static final int[] VIEW_MODES = {KeyboardLayout.LETTERS, KeyboardLayout.SYMBOLS, KeyboardLayout.SYMBOLS2,
+            KeyboardLayout.NUMBER, KeyboardLayout.PHONE, KeyboardLayout.EMOJIS};
+    private static final String[] VIEW_NAMES = {"Buchstaben", "Zahlen & Zeichen", "Zeichen 2", "Ziffernblock", "Telefon", "Emojis"};
+    private int previewMode = KeyboardLayout.LETTERS;
     private static final int[] PALETTE = {
             0xFFFFFFFF, 0xFFF2F2F7, 0xFFC7C7CC, 0xFF8E8E93, 0xFF3A3A3C, 0xFF1C1C1E, 0xFF000000,
             0xFFFF3B30, 0xFFFF9500, 0xFFFFCC00, 0xFF34C759, 0xFF00C7BE, 0xFF30B0C7, 0xFF0A84FF,
@@ -192,8 +197,10 @@ public class SettingsActivity extends Activity {
     private KeyboardView preview(Design d, boolean edit) {
         KeyboardView kv = new KeyboardView(this);
         kv.setDesign(d);
-        kv.setLayout(KeyboardLayout.build(KeyboardLayout.LETTERS, KeyboardLayout.FIELD_TEXT, d.numberRow, "↵"));
-        kv.setSpaceLabel("Deutsch");
+        String lang = Store.activeLanguage(this);
+        kv.setLayout(KeyboardLayout.build(edit ? previewMode : KeyboardLayout.LETTERS, KeyboardLayout.FIELD_TEXT, d, "↵", 0, lang));
+        kv.setLanguage(lang);
+        kv.setSpaceLabel(Sprachen.name(lang));
         List<KeyboardView.Chip> chips = new ArrayList<>();
         chips.add(new KeyboardView.Chip("Hallo", "", KeyboardView.Chip.WORD));
         KeyboardView.Chip mid = new KeyboardView.Chip("Hallo!", "", KeyboardView.Chip.WORD);
@@ -244,13 +251,14 @@ public class SettingsActivity extends Activity {
         FrameLayout stage = new FrameLayout(this);
         stage.setBackground(wallpaper(dp(22)));
         stage.setClipToOutline(true);
-        stage.setPadding(dp(10), dp(26), dp(10), dp(58));
         KeyboardView kv = preview(design(), false);
         kv.setInteractive(false);
-        stage.addView(kv, Ui.frame(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        FrameLayout.LayoutParams kp = Ui.frame(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
+        kp.setMargins(dp(10), dp(26), dp(10), dp(62));
+        stage.addView(kv, kp);
         TextView anpassen = Ui.glassPill(this, "Anpassen", v -> open(this::editor));
         FrameLayout.LayoutParams ap = Ui.frame(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        ap.bottomMargin = -dp(44);
+        ap.bottomMargin = dp(14);
         stage.addView(anpassen, ap);
         // Wischen wechselt das Design
         GestureDetector gd = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
@@ -324,6 +332,8 @@ public class SettingsActivity extends Activity {
         // Weitere Einstellungen
         LinearLayout list = Ui.card(this);
         list.setPadding(dp(16), dp(2), dp(16), dp(2));
+        list.addView(Ui.row(this, "🌐", "Sprachen", languagesSummary(), v -> open(this::languagePage)));
+        list.addView(Ui.separator(this));
         list.addView(Ui.row(this, "✨", "KI & Vorschläge", null, v -> open(this::aiPage)));
         list.addView(Ui.separator(this));
         list.addView(Ui.row(this, "👤", "Meine Daten", null, v -> open(this::dataPage)));
@@ -472,6 +482,20 @@ public class SettingsActivity extends Activity {
         tip.setPadding(dp(20), dp(2), dp(20), dp(4));
         root.addView(tip);
 
+        // Ansicht: jede Tastatur-Seite lässt sich bearbeiten
+        int vm = 0;
+        for (int i = 0; i < VIEW_MODES.length; i++) if (VIEW_MODES[i] == previewMode) vm = i;
+        View views = Ui.choices(this, VIEW_NAMES, vm, i -> {
+            previewMode = VIEW_MODES[i];
+            partKey = null;
+            if (part.startsWith("key:")) part = Design.LETTERS;
+            afterEdit();
+            refreshParts();
+            refreshPanel();
+        });
+        views.setPadding(dp(12), 0, dp(12), 0);
+        root.addView(views);
+
         // Teile
         HorizontalScrollView hs = new HorizontalScrollView(this);
         hs.setHorizontalScrollBarEnabled(false);
@@ -597,7 +621,7 @@ public class SettingsActivity extends Activity {
 
     private void afterEdit() {
         editPreview.setDesign(design());
-        editPreview.setLayout(KeyboardLayout.build(KeyboardLayout.LETTERS, KeyboardLayout.FIELD_TEXT, design().numberRow, "↵"));
+        editPreview.setLayout(KeyboardLayout.build(previewMode, KeyboardLayout.FIELD_TEXT, design(), "↵", 0, Store.activeLanguage(this)));
         editPreview.setSelectedPart(part);
         changed();
     }
@@ -646,14 +670,21 @@ public class SettingsActivity extends Activity {
                 colorEditor("Randfarbe", s.borderColor, v -> { s.borderColor = v; afterEdit(); });
                 panel.addView(Ui.slider(this, "Rand-Durchsichtigkeit", 0, 100, transparency(s.borderColor), " %",
                         v -> { s.borderColor = withTransparency(s.borderColor, v); afterEdit(); }, start));
+                panel.addView(Ui.switchRow(this, "Rand-Verlauf", "Der Rand geht in eine zweite Farbe über, z.B. wie Chrom", s.borderGradient, (b, on) -> {
+                    remember();
+                    s.borderGradient = on;
+                    afterEdit();
+                    refreshPanel();
+                }));
+                if (s.borderGradient) colorEditor("Randfarbe 2", s.borderColor2, v -> { s.borderColor2 = v; afterEdit(); });
                 break;
             case 3: { // Schrift
                 if (isBg) {
                     panel.addView(Ui.text(this, "Der Hintergrund hat keine Schrift. Tippe oben auf eine Taste oder die Vorschlagsleiste.", 15, Ui.SECOND, false));
                     break;
                 }
-                String[] fonts = {"sans", "serif", "mono", "condensed", "rund"};
-                String[] fontNames = {"Normal", "Mit Füßchen", "Schreibmaschine", "Schmal", "Rund"};
+                String[] fonts = {"sans", "serif", "mono", "condensed", "rund", "schreibmaschine", "pixel", "handschrift", "plakat", "zukunft", "weich"};
+                String[] fontNames = {"Normal", "Mit Füßchen", "Computer", "Schmal", "Rund", "Schreibmaschine", "Pixel", "Handschrift", "Plakat", "Zukunft", "Weich"};
                 panel.addView(Ui.text(this, "Schriftart", 15, Ui.TEXT, false));
                 panel.addView(Ui.choices(this, fontNames, Math.max(0, Arrays.asList(fonts).indexOf(s.font)), i -> {
                     remember();
@@ -671,6 +702,9 @@ public class SettingsActivity extends Activity {
                 panel.addView(Ui.slider(this, "Schatten", 0, 100, s.shadow, " %", v -> { s.shadow = v; afterEdit(); }, start));
                 panel.addView(Ui.slider(this, "Leuchten", 0, 100, s.glow, " %", v -> { s.glow = v; afterEdit(); }, start));
                 panel.addView(Ui.text(this, "Das Leuchten nimmt die Randfarbe. Ohne Rand die Hauptfarbe.", 13, Ui.SECOND, false));
+                break;
+            case TAB_CHARS:
+                charsPanel();
                 break;
             default: { // Aufbau (gilt für die ganze Tastatur)
                 Design d = design();
@@ -700,7 +734,7 @@ public class SettingsActivity extends Activity {
             }
         }
         // Stil kopieren / einfügen / zurücksetzen
-        if (tab != 5) {
+        if (tab < TAB_CHARS) {
             LinearLayout actions = Ui.horizontal(this);
             actions.setGravity(Gravity.CENTER);
             actions.setPadding(0, dp(14), 0, dp(4));
@@ -735,6 +769,140 @@ public class SettingsActivity extends Activity {
             actions.addView(reset);
             panel.addView(actions);
         }
+    }
+
+    /** Eingabefeld, das bei jeder Änderung sofort speichert und die Vorschau neu zeichnet. */
+    private EditText liveInput(String hint, String value, java.util.function.Consumer<String> sink) {
+        EditText e = Ui.input(this, hint, value, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        final boolean[] saved = {false};
+        e.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
+            @Override public void onTextChanged(CharSequence c, int a, int b, int d) {}
+            @Override public void afterTextChanged(android.text.Editable ed) {
+                if (!saved[0]) {
+                    remember();
+                    saved[0] = true;
+                }
+                sink.accept(ed.toString());
+                afterEdit();
+            }
+        });
+        return e;
+    }
+
+    private static void putOrRemove(java.util.Map<String, String> m, String k, String v) {
+        if (v == null || v.isEmpty()) m.remove(k);
+        else m.put(k, v);
+    }
+
+    /** Zeichen: Beschriftung, Ausgabe und Breite jeder Taste, ganze Reihen, Belegung. */
+    private void charsPanel() {
+        Design d = design();
+        if (partKey != null && partKey.type >= 0) {
+            final String id = partKey.id();
+            panel.addView(Ui.text(this, "Taste „" + id + "“", 17, Ui.TEXT, true));
+            panel.addView(Ui.text(this, "Beschriftung (was auf der Taste steht)", 13, Ui.SECOND, false));
+            panel.addView(liveInput(partKey.label, d.labels.containsKey(id) ? d.labels.get(id) : "",
+                    v -> putOrRemove(d.labels, id, v)));
+            if (partKey.type == KeyboardLayout.CHAR || partKey.type == KeyboardLayout.SPACE) {
+                panel.addView(Ui.text(this, "Tippt (was beim Drücken geschrieben wird – auch mehrere Zeichen oder ganze Wörter)", 13, Ui.SECOND, false));
+                panel.addView(liveInput(partKey.text == null ? "" : partKey.text, d.outputs.containsKey(id) ? d.outputs.get(id) : "",
+                        v -> putOrRemove(d.outputs, id, v)));
+            }
+            int w = 100;
+            try {
+                if (d.widths.containsKey(id)) w = Integer.parseInt(d.widths.get(id));
+            } catch (NumberFormatException ignored) {
+            }
+            panel.addView(Ui.slider(this, "Breite (0 = Taste ausblenden)", 0, 250, w, " %", v -> {
+                if (v == 100) d.widths.remove(id);
+                else d.widths.put(id, String.valueOf(v));
+                afterEdit();
+            }, this::remember));
+            // Reihe, in der die Taste liegt
+            KeyboardLayout kl = editPreview.getKeyboardLayout();
+            int ri = -1;
+            for (int i = 0; i < kl.rows.size(); i++) for (KeyboardLayout.Key k : kl.rows.get(i)) if (k == partKey || id.equals(k.id())) ri = i;
+            final int rowIdx = ri;
+            if (rowIdx >= 0 && previewMode != KeyboardLayout.EMOJIS) {
+                final String rowKey = previewMode + ":" + rowIdx;
+                final String original = kl.rowText(rowIdx);
+                String current = d.rows.containsKey(rowKey) ? d.rows.get(rowKey) : original;
+                if (!current.isEmpty()) {
+                    panel.addView(Ui.text(this, "Ganze Reihe " + (rowIdx + 1) + " (Zeichen mit Leerzeichen trennen)", 13, Ui.SECOND, false));
+                    panel.addView(liveInput("", current, v -> {
+                        if (v.trim().isEmpty() || (!d.rows.containsKey(rowKey) && v.trim().equals(original.trim()))) d.rows.remove(rowKey);
+                        else d.rows.put(rowKey, v.trim());
+                    }));
+                }
+            }
+            TextView resetKey = Ui.text(this, "Diese Taste zurücksetzen", 15, Ui.RED, false);
+            resetKey.setPadding(0, dp(10), 0, dp(10));
+            resetKey.setOnClickListener(v -> {
+                remember();
+                d.labels.remove(id);
+                d.outputs.remove(id);
+                d.widths.remove(id);
+                afterEdit();
+                refreshPanel();
+            });
+            panel.addView(resetKey);
+            panel.addView(Ui.separator(this));
+        } else {
+            panel.addView(Ui.text(this, "Tippe oben in der Vorschau auf eine Taste: Dann kannst du ändern, was draufsteht, was sie tippt, wie breit sie ist – und die ganze Reihe umschreiben. Oben wählst du, welche Seite (Buchstaben, Zahlen, Emojis …) du bearbeitest.", 15, Ui.SECOND, false));
+        }
+        panel.addView(Ui.text(this, "Buchstaben-Anordnung", 15, Ui.TEXT, false));
+        int li = Math.max(0, Arrays.asList(Sprachen.LAYOUT_IDS).indexOf(d.keyLayout == null ? "auto" : d.keyLayout));
+        panel.addView(Ui.choices(this, Sprachen.LAYOUT_NAMES, li, i -> {
+            remember();
+            d.keyLayout = Sprachen.LAYOUT_IDS[i];
+            afterEdit();
+        }));
+        panel.addView(Ui.text(this, "Beschriftung", 15, Ui.TEXT, false));
+        panel.addView(Ui.choices(this, new String[]{"Wie Umschalttaste", "IMMER GROSS", "immer klein"}, d.labelCase, i -> {
+            remember();
+            d.labelCase = i;
+            afterEdit();
+        }));
+        panel.addView(Ui.text(this, "Sondertasten (⇧ ⌫ ↵ 🌐)", 15, Ui.TEXT, false));
+        panel.addView(Ui.choices(this, new String[]{"Gezeichnete Symbole", "Als Text"}, d.iconStyle, i -> {
+            remember();
+            d.iconStyle = i;
+            afterEdit();
+        }));
+        panel.addView(Ui.switchRow(this, "Emoji-Taste", "☺ neben der Leertaste", d.emojiKey, (b, on) -> {
+            remember();
+            d.emojiKey = on;
+            afterEdit();
+        }));
+        panel.addView(Ui.switchRow(this, "Werkzeugleiste", "Einfügen, Emojis, Mikrofon und Einhand oben, solange keine Vorschläge da sind", d.toolbar, (b, on) -> {
+            remember();
+            d.toolbar = on;
+            afterEdit();
+        }));
+        panel.addView(Ui.text(this, "Eigene Reihe ganz oben (z.B. Lieblings-Emojis oder Zeichen, mit Leerzeichen getrennt)", 13, Ui.SECOND, false));
+        panel.addView(liveInput("z.B. 😂 ❤️ 👍 # @", d.extraRow == null ? "" : d.extraRow, v -> d.extraRow = v));
+        TextView showAll = Ui.text(this, "Ausgeblendete Tasten wieder zeigen", 15, Ui.BLUE, false);
+        showAll.setPadding(0, dp(12), 0, dp(4));
+        showAll.setOnClickListener(v -> {
+            remember();
+            d.widths.values().removeIf("0"::equals);
+            afterEdit();
+        });
+        panel.addView(showAll);
+        TextView resetAll = Ui.text(this, "Alle Zeichen zurücksetzen", 15, Ui.RED, false);
+        resetAll.setPadding(0, dp(10), 0, dp(4));
+        resetAll.setOnClickListener(v -> {
+            remember();
+            d.labels.clear();
+            d.outputs.clear();
+            d.rows.clear();
+            d.widths.clear();
+            d.extraRow = "";
+            afterEdit();
+            refreshPanel();
+        });
+        panel.addView(resetAll);
     }
 
     private static int transparency(int color) {
@@ -852,6 +1020,74 @@ public class SettingsActivity extends Activity {
                 + "nichts von dem, was du tippst, verlässt das Handy. In Passwort-Feldern gibt es keine Vorschläge und kein Lernen.", 13, Ui.SECOND, false);
         privacy.setPadding(dp(32), dp(8), dp(32), 0);
         c.addView(privacy);
+    }
+
+    private String languagesSummary() {
+        String[] l = Store.languages(this);
+        if (l.length > 2) return l.length + " Sprachen";
+        StringBuilder sb = new StringBuilder();
+        for (String c : l) {
+            if (sb.length() > 0) sb.append(", ");
+            sb.append(Sprachen.NAMES_DE[Sprachen.index(c)]);
+        }
+        return sb.toString();
+    }
+
+    // ------------------------------------------------------------------ Sprachen
+
+    private void languagePage() {
+        LinearLayout c = scrollPage("Sprachen", true);
+        TextView intro = Ui.text(this, "Schalte alle Sprachen ein, in denen du schreibst. Die KI erkennt beim Tippen, welche gerade dran ist. "
+                + "Mit der 🌐-Taste wechselst du die Sprache und die passende Tastenbelegung. Lange auf 🌐 drücken: andere Tastatur-Apps.", 14, Ui.SECOND, false);
+        intro.setPadding(dp(32), dp(4), dp(32), dp(4));
+        c.addView(intro);
+        final List<String> active = new ArrayList<>(Arrays.asList(Store.languages(this)));
+
+        c.addView(Ui.caption(this, "Meine Sprachen"));
+        LinearLayout mine = Ui.card(this);
+        for (int n = 0; n < active.size(); n++) {
+            final String code = active.get(n);
+            int i = Sprachen.index(code);
+            boolean now = code.equals(Store.activeLanguage(this));
+            LinearLayout row = Ui.row(this, now ? "✓" : String.valueOf(n + 1), Sprachen.NAMES_DE[i],
+                    Sprachen.layoutName(Sprachen.LAYOUTS[i]), v -> {
+                        Store.setActiveLanguage(this, code);
+                        Brain.get(this).prefer(code);
+                        Brain.save(this);
+                        show(this::languagePage);
+                    });
+            mine.addView(row);
+            if (n < active.size() - 1) mine.addView(Ui.separator(this));
+        }
+        c.addView(mine);
+        TextView tip = Ui.text(this, "Tippe auf eine Sprache, um sie jetzt zu benutzen. ✓ = gerade aktiv.", 13, Ui.SECOND, false);
+        tip.setPadding(dp(32), dp(6), dp(32), 0);
+        c.addView(tip);
+
+        c.addView(Ui.caption(this, "Alle Sprachen"));
+        LinearLayout all = Ui.card(this);
+        for (int i = 0; i < Sprachen.CODES.length; i++) {
+            final String code = Sprachen.CODES[i];
+            all.addView(Ui.switchRow(this, Sprachen.NAMES_DE[i], Sprachen.NAMES[i] + " · " + Sprachen.layoutName(Sprachen.LAYOUTS[i]),
+                    active.contains(code), (b, on) -> {
+                        if (on && !active.contains(code)) active.add(code);
+                        if (!on) {
+                            if (active.size() <= 1) {
+                                b.setChecked(true);
+                                return;
+                            }
+                            active.remove(code);
+                        }
+                        Store.setLanguages(this, active);
+                        Brain.reloadLanguages(this);
+                        handler.post(() -> show(this::languagePage));
+                    }));
+            if (i < Sprachen.CODES.length - 1) all.addView(Ui.separator(this));
+        }
+        c.addView(all);
+        TextView more = Ui.text(this, "Eine ganz eigene Belegung? Unter Anpassen → Zeichen kannst du die Anordnung wählen und jede Reihe selbst schreiben.", 13, Ui.SECOND, false);
+        more.setPadding(dp(32), dp(8), dp(32), dp(16));
+        c.addView(more);
     }
 
     private LinearLayout flagRow(String label, String sub, String key) {

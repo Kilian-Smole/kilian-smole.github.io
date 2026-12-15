@@ -27,7 +27,8 @@ import java.util.Set;
 public class Predictor {
     public static final int DE = 0, EN = 1;
     private static final Locale LOC = Locale.GERMAN;
-    private static final String ALPHABET = "abcdefghijklmnopqrstuvwxyzäöüß";
+    private static final String ALPHABET_BASE = "abcdefghijklmnopqrstuvwxyz";
+    private String alphabet = ALPHABET_BASE + "äöüß";
 
     // Wörterbuch, sortiert nach Kleinschreibung
     private String[] lower = new String[0];
@@ -41,8 +42,9 @@ public class Predictor {
     private final Map<String, Map<String, Integer>> bigrams = new HashMap<>();
     private boolean dirty = false;
 
-    /** Wahrscheinlichkeit, dass gerade Deutsch geschrieben wird. */
-    private double pDe = 0.75;
+    /** Geladene Sprachen und wie wahrscheinlich gerade jede ist. */
+    private String[] codes = {"de", "en"};
+    private double[] weight = {0.75, 0.25};
 
     public static class Result {
         /** Bis zu drei Vorschläge: links, Mitte (der beste), rechts. Einträge können null sein. */
@@ -66,9 +68,21 @@ public class Predictor {
     // ------------------------------------------------------------------ Laden
 
     public void load(InputStream de, InputStream en) throws IOException {
-        List<Object[]> all = new ArrayList<>(70000);
-        read(de, DE, all);
-        read(en, EN, all);
+        load(new String[]{"de", "en"}, new InputStream[]{de, en});
+    }
+
+    /** Lädt beliebig viele Sprachen. Die erste gilt am Anfang als die wahrscheinlichste. */
+    public void load(String[] langCodes, InputStream[] streams) throws IOException {
+        List<Object[]> all = new ArrayList<>(30000 * streams.length);
+        StringBuilder abc = new StringBuilder(ALPHABET_BASE);
+        for (int l = 0; l < streams.length; l++) read(streams[l], l, all);
+        for (Object[] e : all) {
+            String w = (String) e[0];
+            for (int k = 0; k < w.length(); k++) {
+                char ch = w.charAt(k);
+                if (Character.isLetter(ch) && abc.indexOf(String.valueOf(ch)) < 0) abc.append(ch);
+            }
+        }
         Collections.sort(all, (a, b) -> {
             int c = ((String) a[0]).compareTo((String) b[0]);
             if (c != 0) return c;
@@ -92,6 +106,17 @@ public class Predictor {
             form = fo;
             freq = fr;
             lang = la;
+            alphabet = abc.toString();
+            double[] old = weight;
+            String[] oldCodes = codes;
+            codes = langCodes.clone();
+            weight = new double[codes.length];
+            for (int l = 0; l < codes.length; l++) {
+                weight[l] = l == 0 ? 0.75 : 0.25 / Math.max(1, codes.length - 1);
+                for (int o = 0; o < oldCodes.length; o++) if (oldCodes[o].equals(codes[l]) && old.length > o) weight[l] = old[o];
+            }
+            if (codes.length == 1) weight[0] = 1;
+            normalize();
             firstIndex.clear();
             firstIndex.putAll(first);
         }
@@ -123,8 +148,38 @@ public class Predictor {
     // ------------------------------------------------------------------ Bewerten
 
     private double langWeight(int l) {
-        double p = l == DE ? pDe : 1 - pDe;
+        double p = l < weight.length ? weight[l] : 0.1;
         return Math.log(Math.max(0.12, p));
+    }
+
+    private void normalize() {
+        double sum = 0;
+        for (double v : weight) sum += v;
+        if (sum <= 0) return;
+        for (int l = 0; l < weight.length; l++) weight[l] /= sum;
+    }
+
+    /** Sprache, die gerade am wahrscheinlichsten ist (Kürzel). */
+    public synchronized String currentLanguage() {
+        int best = 0;
+        for (int l = 1; l < weight.length; l++) if (weight[l] > weight[best]) best = l;
+        return codes.length == 0 ? "de" : codes[best];
+    }
+
+    /** Sprache von Hand wählen (z.B. mit der Globus-Taste). */
+    public synchronized void prefer(String code) {
+        for (int l = 0; l < codes.length; l++) {
+            if (codes[l].equals(code)) {
+                for (int o = 0; o < weight.length; o++) weight[o] = o == l ? 0.8 : 0.2 / Math.max(1, codes.length - 1);
+                if (codes.length == 1) weight[0] = 1;
+                dirty = true;
+                return;
+            }
+        }
+    }
+
+    public synchronized String[] languages() {
+        return codes.clone();
     }
 
     private double dictScore(int i) {
@@ -275,9 +330,9 @@ public class Predictor {
         for (int i = 0; i < n; i++) edits.add(w.substring(0, i) + w.substring(i + 1));
         for (int i = 0; i < n - 1; i++) edits.add(w.substring(0, i) + w.charAt(i + 1) + w.charAt(i) + w.substring(i + 2));
         for (int i = 0; i < n; i++)
-            for (int a = 0; a < ALPHABET.length(); a++) edits.add(w.substring(0, i) + ALPHABET.charAt(a) + w.substring(i + 1));
+            for (int a = 0; a < alphabet.length(); a++) edits.add(w.substring(0, i) + alphabet.charAt(a) + w.substring(i + 1));
         for (int i = 0; i <= n; i++)
-            for (int a = 0; a < ALPHABET.length(); a++) edits.add(w.substring(0, i) + ALPHABET.charAt(a) + w.substring(i));
+            for (int a = 0; a < alphabet.length(); a++) edits.add(w.substring(0, i) + alphabet.charAt(a) + w.substring(i));
         // typische Umschreibungen: ae -> ä, ss -> ß
         edits.add(w.replace("ae", "ä").replace("oe", "ö").replace("ue", "ü"));
         edits.add(w.replace("ss", "ß"));
@@ -417,14 +472,19 @@ public class Predictor {
         if (!Character.isLetter(word.charAt(0))) return;
         String lw = word.toLowerCase(LOC);
         Integer fi = firstIndex.get(lw);
-        if (fi != null) {
-            boolean de = false, en = false;
+        if (fi != null && codes.length > 1) {
+            boolean[] in = new boolean[codes.length];
+            int count = 0;
             for (int j = fi; j < lower.length && lower[j].equals(lw); j++) {
-                if (lang[j] == DE) de = true;
-                else en = true;
+                if (lang[j] < in.length && !in[lang[j]]) {
+                    in[lang[j]] = true;
+                    count++;
+                }
             }
-            if (de && !en) pDe += 0.12 * (1 - pDe);
-            else if (en && !de) pDe -= 0.12 * pDe;
+            if (count > 0 && count < codes.length) {
+                for (int l = 0; l < codes.length; l++) if (in[l]) weight[l] += 0.12 / count;
+                normalize();
+            }
         }
         Integer c = userWords.get(word);
         userWords.put(word, (c == null ? 0 : c) + (explicit ? 2 : 1));
@@ -451,7 +511,7 @@ public class Predictor {
     }
 
     public synchronized String languageName() {
-        return pDe >= 0.5 ? "Deutsch" : "English";
+        return Sprachen.name(currentLanguage());
     }
 
     public synchronized int learnedCount() {
@@ -481,7 +541,9 @@ public class Predictor {
                             bigrams.put(p[1], m);
                         }
                         m.put(p[2], Integer.parseInt(p[3]));
-                    } else if (p.length == 2 && p[0].equals("L")) pDe = Double.parseDouble(p[1]);
+                    } else if (p.length == 3 && p[0].equals("W")) {
+                        for (int l = 0; l < codes.length; l++) if (codes[l].equals(p[1])) weight[l] = Double.parseDouble(p[2]);
+                    }
                 } catch (NumberFormatException ignored) {
                 }
             }
@@ -493,7 +555,7 @@ public class Predictor {
         if (!dirty) return;
         File tmp = new File(f.getPath() + ".tmp");
         try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) {
-            w.write("L\t" + pDe + "\n");
+            for (int l = 0; l < codes.length; l++) w.write("W\t" + codes[l] + "\t" + weight[l] + "\n");
             for (Map.Entry<String, Integer> e : userWords.entrySet()) w.write("U\t" + e.getKey() + "\t" + e.getValue() + "\n");
             for (Map.Entry<String, Map<String, Integer>> e : bigrams.entrySet())
                 for (Map.Entry<String, Integer> b : e.getValue().entrySet())

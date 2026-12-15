@@ -67,7 +67,9 @@ public class TastaturTest {
         Context c = ApplicationProvider.getApplicationContext();
         for (String p : Design.PRESETS) {
             KeyboardView kv = new KeyboardView(c);
-            kv.setDesign(Design.preset(p));
+            Design pd = Design.preset(p);
+            kv.setDesign(pd);
+            kv.setLayout(KeyboardLayout.build(KeyboardLayout.LETTERS, KeyboardLayout.FIELD_TEXT, pd, "↵"));
             kv.setSpaceLabel("Deutsch");
             List<KeyboardView.Chip> chips = new ArrayList<>();
             chips.add(new KeyboardView.Chip("„Hallo“", "", KeyboardView.Chip.LITERAL));
@@ -84,15 +86,15 @@ public class TastaturTest {
         d.oneHand = 2;
         KeyboardView kv = new KeyboardView(c);
         kv.setDesign(d);
-        kv.setLayout(KeyboardLayout.build(KeyboardLayout.LETTERS, KeyboardLayout.FIELD_EMAIL, true, "Weiter"));
+        kv.setLayout(KeyboardLayout.build(KeyboardLayout.LETTERS, KeyboardLayout.FIELD_EMAIL, d, "Weiter"));
         save(kv, "einhand_email", 1080);
         kv = new KeyboardView(c);
         kv.setDesign(Design.preset("Glas dunkel"));
-        kv.setLayout(KeyboardLayout.build(KeyboardLayout.PHONE, KeyboardLayout.FIELD_TEXT, false, "Fertig"));
+        kv.setLayout(KeyboardLayout.build(KeyboardLayout.PHONE, KeyboardLayout.FIELD_TEXT, Design.preset("Glas dunkel"), "Fertig"));
         save(kv, "telefon", 1080);
         kv = new KeyboardView(c);
         kv.setDesign(Design.preset("Glas dunkel"));
-        kv.setLayout(KeyboardLayout.build(KeyboardLayout.SYMBOLS, KeyboardLayout.FIELD_TEXT, false, "🔍"));
+        kv.setLayout(KeyboardLayout.build(KeyboardLayout.SYMBOLS, KeyboardLayout.FIELD_TEXT, Design.preset("Glas dunkel"), "🔍"));
         save(kv, "zeichen", 1080);
         // Einzeltaste frei gestaltet: halb durchsichtig mit Verlauf
         Design e = Design.preset("Glas hell");
@@ -104,6 +106,77 @@ public class TastaturTest {
         kv.setEditMode(true);
         kv.setSelectedPart("key:a");
         save(kv, "editor_einzeltaste", 1080);
+        // Emojis und andere Sprachen
+        Design dark = Design.preset("Glas dunkel");
+        kv = new KeyboardView(c);
+        kv.setDesign(dark);
+        kv.setLayout(KeyboardLayout.build(KeyboardLayout.EMOJIS, KeyboardLayout.FIELD_TEXT, dark, "↵", 0));
+        save(kv, "emojis", 1080);
+        String[][] langs = {{"ru", "Glas hell"}, {"ar", "Neon"}, {"fr", "Sonnenuntergang"}, {"el", "Klassisch"}};
+        for (String[] l : langs) {
+            Design ld = Design.preset(l[1]);
+            kv = new KeyboardView(c);
+            kv.setDesign(ld);
+            kv.setLanguage(l[0]);
+            kv.setSpaceLabel(Sprachen.name(l[0]));
+            kv.setLayout(KeyboardLayout.build(KeyboardLayout.LETTERS, KeyboardLayout.FIELD_TEXT, ld, "↵", 0, l[0]));
+            save(kv, "sprache_" + l[0], 1080);
+        }
+    }
+
+    @Test
+    public void eigeneZeichen() throws Exception {
+        Design d = Design.preset("Glas hell");
+        d.labels.put("a", "A!");
+        d.outputs.put("s", "Hallo ");
+        d.widths.put("q", "0");
+        d.rows.put(KeyboardLayout.SYMBOLS + ":0", "① ② ③");
+        KeyboardLayout l = KeyboardLayout.build(KeyboardLayout.LETTERS, KeyboardLayout.FIELD_TEXT, d, "↵");
+        boolean q = false;
+        KeyboardLayout.Key a = null, s = null;
+        for (List<KeyboardLayout.Key> row : l.rows)
+            for (KeyboardLayout.Key k : row) {
+                if ("q".equals(k.id())) q = true;
+                if ("a".equals(k.id())) a = k;
+                if ("s".equals(k.id())) s = k;
+            }
+        assertFalse("q ausgeblendet", q);
+        assertEquals("A!", a.label);
+        assertEquals("a", a.text);
+        assertEquals("Hallo ", s.text);
+        KeyboardLayout sym = KeyboardLayout.build(KeyboardLayout.SYMBOLS, KeyboardLayout.FIELD_TEXT, d, "↵");
+        assertEquals("① ② ③", sym.rowText(0));
+        Context c = ApplicationProvider.getApplicationContext();
+        KeyboardView kv = new KeyboardView(c);
+        kv.setDesign(d);
+        kv.setLayout(l);
+        save(kv, "eigene_zeichen", 1080);
+    }
+
+    @Test
+    public void sprachenWechseln() throws Exception {
+        Context c = ApplicationProvider.getApplicationContext();
+        Store.setLanguages(c, java.util.Arrays.asList("de", "en", "ru"));
+        Store.setActiveLanguage(c, "de");
+        Brain.reloadLanguages(c);
+        waitBrain(c);
+        TestIme ime = ime(InputType.TYPE_CLASS_TEXT);
+        assertEquals("de", ime.language());
+        ime.nextLanguage();
+        assertEquals("en", ime.language());
+        ime.nextLanguage();
+        assertEquals("ru", ime.language());
+        String first = ime.view.getKeyboardLayout().rowText(0);
+        assertTrue(first, first.startsWith("й ц у к е н"));
+        type(ime, "приве");
+        boolean found = false;
+        for (KeyboardView.Chip ch : ime.view.getChips()) if (ch != null && ch.label.toLowerCase().startsWith("привет")) found = true;
+        assertTrue("russischer Vorschlag", found);
+        ime.nextLanguage();
+        assertEquals("de", ime.language());
+        Store.setLanguages(c, java.util.Arrays.asList("de", "en"));
+        Brain.reloadLanguages(c);
+        waitBrain(c);
     }
 
     @Test
@@ -144,7 +217,8 @@ public class TastaturTest {
         TestIme ime = Robolectric.buildService(TestIme.class).create().get();
         ime.edit = new EditText(c);
         ime.edit.setInputType(inputType);
-        ime.ic = new BaseInputConnection(ime.edit, true);
+        EditorInfo out = new EditorInfo();
+        ime.ic = ime.edit.onCreateInputConnection(out);
         ime.onCreateInputView();
         EditorInfo ei = new EditorInfo();
         ei.inputType = inputType;

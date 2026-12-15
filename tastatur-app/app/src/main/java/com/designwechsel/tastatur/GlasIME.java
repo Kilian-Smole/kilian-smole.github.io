@@ -36,6 +36,8 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
     private EditorInfo info;
     private final StringBuilder composing = new StringBuilder();
     private int mode = KeyboardLayout.LETTERS;
+    private int emojiPage = 0;
+    private String lang = "de";
     private int baseMode = KeyboardLayout.LETTERS;
     private int field = KeyboardLayout.FIELD_TEXT;
     private int dataKind = D_NONE;
@@ -121,6 +123,7 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
             @Override public void onPress(KeyboardLayout.Key k) { feedback(k); }
             @Override public void onPicker() { showPicker(); }
             @Override public void onOneHand(int m) { setOneHand(m); }
+            @Override public void onTool(String t) { handleTool(t); }
         });
         return view;
     }
@@ -132,6 +135,7 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
         super.onStartInputView(ei, restarting);
         info = ei;
         design = Store.current(this);
+        lang = Store.activeLanguage(this);
         composing.setLength(0);
         undoOriginal = null;
         lastSwipe = null;
@@ -221,9 +225,11 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
 
     private void rebuild() {
         if (view == null) return;
-        view.setLayout(KeyboardLayout.build(mode, field, design.numberRow, enterLabel));
+        view.setDesign(design);
+        view.setLayout(KeyboardLayout.build(mode, field, design, enterLabel, emojiPage, lang));
         view.setShift(shift);
-        view.setSpaceLabel(brain != null && Brain.ready() ? brain.languageName() : "Deutsch");
+        view.setLanguage(lang);
+        view.setSpaceLabel(Sprachen.name(lang));
     }
 
     @Override
@@ -279,9 +285,82 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
                 updateShift();
                 break;
             case KeyboardLayout.GLOBE:
-                nextKeyboard();
+                nextLanguage();
+                break;
+            case KeyboardLayout.EMOJI:
+                commitComposing(false);
+                mode = KeyboardLayout.EMOJIS;
+                rebuild();
+                break;
+            case KeyboardLayout.CATEGORY:
+                emojiPage = k.page;
+                rebuild();
                 break;
         }
+    }
+
+    /** Globus-Taste: nächste eigene Sprache; nach der letzten zur nächsten Tastatur-App, wenn nur eine Sprache aktiv ist. */
+    void nextLanguage() {
+        String[] all = Store.languages(this);
+        if (all.length <= 1) {
+            nextKeyboard();
+            return;
+        }
+        commitComposing(false);
+        int i = 0;
+        for (int j = 0; j < all.length; j++) if (all[j].equals(lang)) i = j;
+        lang = all[(i + 1) % all.length];
+        Store.setActiveLanguage(this, lang);
+        if (brain != null) brain.prefer(lang);
+        rebuild();
+        updateChips();
+    }
+
+    String language() {
+        return lang;
+    }
+
+    void handleTool(String tool) {
+        InputConnection ic = getCurrentInputConnection();
+        switch (tool) {
+            case "clipboard":
+                if (ic != null) {
+                    commitComposing(false);
+                    ic.performContextMenuAction(android.R.id.paste);
+                }
+                break;
+            case "emoji":
+                commitComposing(false);
+                mode = KeyboardLayout.EMOJIS;
+                rebuild();
+                break;
+            case "mic":
+                startVoice();
+                break;
+            case "onehand":
+                setOneHand(design.oneHand == 0 ? 2 : 0);
+                design = Store.current(this);
+                rebuild();
+                break;
+        }
+    }
+
+    /** Wechselt zur Spracheingabe des Handys (z.B. Google), falls vorhanden. */
+    private void startVoice() {
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null) {
+            for (android.view.inputmethod.InputMethodInfo imi : imm.getEnabledInputMethodList()) {
+                for (android.view.inputmethod.InputMethodSubtype st : imm.getEnabledInputMethodSubtypeList(imi, true)) {
+                    if ("voice".equals(st.getMode())) {
+                        if (Build.VERSION.SDK_INT >= 28) {
+                            switchInputMethod(imi.getId(), st);
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+        android.widget.Toast.makeText(this, "Keine Spracheingabe gefunden – in den Handy-Einstellungen z.B. „Google-Spracheingabe“ einschalten.", android.widget.Toast.LENGTH_LONG).show();
     }
 
     private boolean isWordChar(String t) {
@@ -295,7 +374,7 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
         if (ic == null) return;
         undoOriginal = null;
         if (shift > 0 && mode == KeyboardLayout.LETTERS && t.length() == 1 && Character.isLetter(t.charAt(0)) && !t.equals("ß"))
-            t = t.toUpperCase(Locale.GERMAN);
+            t = Sprachen.upper(t, lang);
         boolean word = isWordChar(t);
         if (word && !noSuggest && !password) {
             lastSwipe = null;
@@ -571,7 +650,7 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
         List<KeyboardView.Chip> list = new ArrayList<>();
         for (KeyboardView.Chip c : slots) list.add(c);
         view.setChips(list);
-        view.setSpaceLabel(Brain.ready() ? brain.languageName() : "Deutsch");
+        view.setSpaceLabel(Sprachen.name(lang));
     }
 
     private String recentClip() {

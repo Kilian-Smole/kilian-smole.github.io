@@ -19,6 +19,9 @@ public class Style {
     /** Rand-Dicke in Zehntel-dp. */
     public int border = 6;
     public int borderColor = 0x55FFFFFF;
+    /** Zweite Randfarbe für einen Rand mit Verlauf (z.B. Chrom/Silber). */
+    public int borderColor2 = 0x22FFFFFF;
+    public boolean borderGradient = false;
     /** Schatten 0..100. */
     public int shadow = 20;
     /** Leuchten 0..100 (farbiger Schein in der Hauptfarbe). */
@@ -28,7 +31,7 @@ public class Style {
     public int textSize = 22;
     /** Schriftdicke 100..900. */
     public int textWeight = 400;
-    /** sans, serif, mono, condensed, rund */
+    /** sans, serif, mono, condensed, rund, schreibmaschine, pixel, handschrift, plakat, zukunft, weich */
     public String font = "sans";
     /** Schräge 0..30. */
     public int italic = 0;
@@ -53,6 +56,8 @@ public class Style {
         o.put("corner", corner);
         o.put("border", border);
         o.put("borderColor", borderColor);
+        o.put("borderColor2", borderColor2);
+        o.put("borderGrad", borderGradient);
         o.put("shadow", shadow);
         o.put("glow", glow);
         o.put("text", textColor);
@@ -74,6 +79,8 @@ public class Style {
         s.corner = o.optInt("corner", s.corner);
         s.border = o.optInt("border", s.border);
         s.borderColor = o.optInt("borderColor", s.borderColor);
+        s.borderColor2 = o.optInt("borderColor2", s.borderColor2);
+        s.borderGradient = o.optBoolean("borderGrad", s.borderGradient);
         s.shadow = o.optInt("shadow", s.shadow);
         s.glow = o.optInt("glow", s.glow);
         s.textColor = o.optInt("text", s.textColor);

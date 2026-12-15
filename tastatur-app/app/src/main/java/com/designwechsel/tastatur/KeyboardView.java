@@ -51,7 +51,13 @@ public class KeyboardView extends View {
         public void onHeightChanged(int pct) {}
         public void onEditStart() {}
         public void onOneHand(int mode) {}
+        /** Werkzeug in der Leiste: "clipboard", "emoji", "mic", "onehand". */
+        public void onTool(String tool) {}
     }
+
+    public static final String[] TOOLS = {"clipboard", "emoji", "mic", "onehand"};
+    private final RectF[] toolRects = {new RectF(), new RectF(), new RectF(), new RectF()};
+    private String language = "de";
 
     private Design design = Design.preset("Glas hell");
     private KeyboardLayout layout;
@@ -106,7 +112,8 @@ public class KeyboardView extends View {
         trail.setStrokeCap(Paint.Cap.ROUND);
         trail.setStrokeJoin(Paint.Join.ROUND);
         if (Build.VERSION.SDK_INT < 28) setLayerType(LAYER_TYPE_SOFTWARE, null);
-        layout = KeyboardLayout.build(KeyboardLayout.LETTERS, KeyboardLayout.FIELD_TEXT, false, "↵");
+        if (assets == null) assets = c.getApplicationContext().getAssets();
+        layout = KeyboardLayout.build(KeyboardLayout.LETTERS, KeyboardLayout.FIELD_TEXT, design, "↵");
     }
 
     private float dp(float v) {
@@ -141,6 +148,11 @@ public class KeyboardView extends View {
 
     public void setShift(int s) {
         shift = s;
+        invalidate();
+    }
+
+    public void setLanguage(String code) {
+        language = code;
         invalidate();
     }
 
@@ -238,6 +250,8 @@ public class KeyboardView extends View {
         hideRect.set(w - icon, barRect.top, w, barRect.bottom);
         float cw = (w - icon * 2) / 3f;
         for (int i = 0; i < 3; i++) chipRects[i].set(icon + i * cw, barRect.top, icon + (i + 1) * cw, barRect.bottom);
+        float tw = (w - icon * 2) / TOOLS.length;
+        for (int i = 0; i < TOOLS.length; i++) toolRects[i].set(icon + i * tw, barRect.top, icon + (i + 1) * tw, barRect.bottom);
     }
 
     // ------------------------------------------------------------------ Zeichnen
@@ -289,7 +303,7 @@ public class KeyboardView extends View {
         text.setTextScaleX(1f);
         text.setTextSkewX(0);
         float cx = sideRect.centerX();
-        c.drawText(design.oneHand == 1 ? "◀" : "▶", cx, sideRect.top + sideRect.height() * 0.38f, text);
+        c.drawText(design.oneHand == 1 ? "▶" : "◀", cx, sideRect.top + sideRect.height() * 0.38f, text);
         text.setTextSize(dp(22));
         c.drawText("⛶", cx, sideRect.top + sideRect.height() * 0.72f, text);
     }
@@ -306,11 +320,13 @@ public class KeyboardView extends View {
         float base = barRect.centerY() - (text.descent() + text.ascent()) / 2f;
         // Zahnrad und Ausblenden
         float iconSize = Math.min(dp(22), barRect.height() * 0.55f);
-        text.setTextSize(iconSize);
-        text.setTypeface(Typeface.DEFAULT);
-        float ib = barRect.centerY() - (text.descent() + text.ascent()) / 2f;
-        c.drawText("⚙", gearRect.centerX(), ib, text);
-        c.drawText("⌄", hideRect.centerX(), ib - dp(4), text);
+        Icons.draw(c, "gear", gearRect.centerX(), barRect.centerY(), iconSize, bs.textColor, false);
+        Icons.draw(c, "hide", hideRect.centerX(), barRect.centerY(), iconSize, bs.textColor, false);
+        if (toolbarVisible()) {
+            for (int i = 0; i < TOOLS.length; i++)
+                Icons.draw(c, TOOLS[i], toolRects[i].centerX(), barRect.centerY(), iconSize, bs.textColor, false);
+            return;
+        }
         setupText(bs, 1f);
         for (int i = 0; i < 3; i++) {
             Chip chip = chipAt(i);
@@ -338,6 +354,11 @@ public class KeyboardView extends View {
         }
     }
 
+    /** Werkzeuge zeigen, solange keine Vorschläge da sind. */
+    private boolean toolbarVisible() {
+        return design.toolbar && chips.isEmpty();
+    }
+
     /** Slot i: 0 links, 1 Mitte, 2 rechts. */
     private Chip chipAt(int i) {
         if (chips.size() == 1) return i == 1 ? chips.get(0) : null;
@@ -363,7 +384,35 @@ public class KeyboardView extends View {
         text.setColor(s.textColor);
     }
 
+    private static android.content.res.AssetManager assets;
+    private static final java.util.Map<String, Typeface> FONT_CACHE = new java.util.HashMap<>();
+
+    /** Mitgelieferte Schriften (assets/fonts). */
+    public static final String[] ASSET_FONTS = {"schreibmaschine", "pixel", "handschrift", "plakat", "zukunft", "weich"};
+
+    private static Typeface assetFont(String name) {
+        synchronized (FONT_CACHE) {
+            if (FONT_CACHE.containsKey(name)) return FONT_CACHE.get(name);
+            Typeface t = null;
+            try {
+                if (assets != null) t = Typeface.createFromAsset(assets, "fonts/" + name + ".ttf");
+            } catch (RuntimeException ignored) {
+            }
+            FONT_CACHE.put(name, t);
+            return t;
+        }
+    }
+
     static Typeface typeface(Style s) {
+        for (String f : ASSET_FONTS) {
+            if (f.equals(s.font)) {
+                Typeface t = assetFont(f);
+                if (t == null) break;
+                if (Build.VERSION.SDK_INT >= 28 && (f.equals("zukunft") || f.equals("weich")))
+                    return Typeface.create(t, Math.max(100, Math.min(900, s.textWeight)), false);
+                return s.textWeight >= 700 && !f.equals("pixel") ? Typeface.create(t, Typeface.BOLD) : t;
+            }
+        }
         String fam;
         switch (s.font) {
             case "serif": fam = "serif"; break;
@@ -378,27 +427,55 @@ public class KeyboardView extends View {
     }
 
     private String labelFor(KeyboardLayout.Key k) {
+        if (k.customLabel) return caseOf(k, k.label);
         switch (k.type) {
             case KeyboardLayout.SHIFT: return shift == 2 ? "⇪" : "⇧";
-            case KeyboardLayout.SPACE: return spaceLabel;
-            case KeyboardLayout.CHAR:
-                if (shift > 0 && layout.mode == KeyboardLayout.LETTERS && k.isLetter())
-                    return k.label.equals("ß") ? "ẞ" : k.label.toUpperCase();
-                return k.label;
+            case KeyboardLayout.SPACE: return caseOf(k, spaceLabel);
+            case KeyboardLayout.CHAR: return caseOf(k, k.label);
             default: return k.label;
         }
     }
 
+    /** Groß/klein je nach Einstellung: 0 folgt der Umschalttaste, 1 immer groß, 2 immer klein. */
+    private String caseOf(KeyboardLayout.Key k, String label) {
+        if (label == null) return "";
+        if (k.type == KeyboardLayout.SPACE) return label;
+        if (design.labelCase == 1 && k.isLetter()) return Sprachen.upper(label, language);
+        if (design.labelCase == 2) return label.toLowerCase();
+        if (shift > 0 && layout.mode == KeyboardLayout.LETTERS && k.isLetter()) return Sprachen.upper(label, language);
+        return label;
+    }
+
+    /** Gezeichnetes Symbol für Sondertasten (oder null für Text). */
+    private String iconFor(KeyboardLayout.Key k) {
+        if (k.customLabel || design.iconStyle == 1) return null;
+        switch (k.type) {
+            case KeyboardLayout.SHIFT: return shift == 2 ? "capslock" : "shift";
+            case KeyboardLayout.DELETE: return "delete";
+            case KeyboardLayout.EMOJI: return "emoji";
+            case KeyboardLayout.GLOBE: return "globe";
+            case KeyboardLayout.ENTER: return "↵".equals(k.label) ? "enter" : null;
+            default: return null;
+        }
+    }
+
     private void drawKey(Canvas c, KeyboardLayout.Key k, boolean pressed) {
+        if (k.type < 0) return;
         Style s = design.styleFor(k.group, k.id());
         r.set(k.x, k.y, k.x + k.w, k.y + k.h);
         drawShape(c, r, s, pressed, false);
-        if (k.type == KeyboardLayout.SHIFT && shift > 0) {
+        String icon = iconFor(k);
+        if (k.type == KeyboardLayout.SHIFT && shift > 0 && icon == null) {
             fill.setShader(null);
             fill.clearShadowLayer();
             fill.setColor((s.textColor & 0x00FFFFFF) | (shift == 2 ? 0x55000000 : 0x26000000));
             float cr = Math.min(dp(s.corner), Math.min(r.width(), r.height()) / 2);
             c.drawRoundRect(r, cr, cr, fill);
+        }
+        if (icon != null) {
+            float size = Math.min(k.h * 0.42f, dp(s.textSize) * 1.05f);
+            Icons.draw(c, icon, r.centerX(), r.centerY(), size, s.textColor, k.type == KeyboardLayout.SHIFT && shift > 0);
+            return;
         }
         String label = labelFor(k);
         if (label.isEmpty()) return;
@@ -471,10 +548,14 @@ public class KeyboardView extends View {
         if (s.border > 0) {
             stroke.setShader(null);
             stroke.setColor(s.borderColor);
+            if (s.borderGradient)
+                stroke.setShader(new LinearGradient(rect.left, rect.top, rect.left + rect.width() * 0.3f, rect.bottom,
+                        s.borderColor, s.borderColor2, Shader.TileMode.CLAMP));
             stroke.setStrokeWidth(dp(s.border / 10f));
             float in = dp(s.border / 20f);
             r2.set(rect.left + in, rect.top + in, rect.right - in, rect.bottom - in);
             c.drawRoundRect(r2, corner, corner, stroke);
+            stroke.setShader(null);
         }
     }
 
@@ -672,6 +753,15 @@ public class KeyboardView extends View {
             listener.onHide();
             return;
         }
+        if (toolbarVisible()) {
+            for (int i = 0; i < TOOLS.length; i++) {
+                if (x >= toolRects[i].left && x < toolRects[i].right) {
+                    listener.onTool(TOOLS[i]);
+                    return;
+                }
+            }
+            return;
+        }
         for (int i = 0; i < 3; i++) {
             if (x >= chipRects[i].left && x < chipRects[i].right) {
                 Chip c = chipAt(i);
@@ -844,7 +934,7 @@ public class KeyboardView extends View {
                 }
                 for (List<KeyboardLayout.Key> row : layout.rows) {
                     for (KeyboardLayout.Key k : row) {
-                        if (k.contains(x, y)) {
+                        if (k.type >= 0 && k.contains(x, y)) {
                             listener.onPartTapped(design.parts.containsKey("key:" + k.id()) ? "key:" + k.id() : k.group, k);
                             return true;
                         }

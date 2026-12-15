@@ -37,6 +37,27 @@ public class Design {
     /** Höhe der Vorschlagsleiste in dp. */
     public int barHeight = 42;
 
+    // Zeichen
+    /** "qwertz" oder "qwerty". */
+    public String keyLayout = "auto";
+    /** 0 = folgt ⇧, 1 = immer GROSS, 2 = immer klein. */
+    public int labelCase = 0;
+    /** 0 = gezeichnete Symbole für ⇧ ⌫ ↵ 😊 🌐, 1 = Text-Zeichen. */
+    public int iconStyle = 0;
+    public boolean emojiKey = true;
+    /** Werkzeugleiste mit Symbolen, wenn es keine Vorschläge gibt. */
+    public boolean toolbar = true;
+    /** Eigene Zeile oben, Zeichen mit Leerzeichen getrennt (z.B. "😂 ❤️ 👍 :) #"). */
+    public String extraRow = "";
+    /** Eigene Beschriftung pro Taste (Kennung -> Text). */
+    public final Map<String, String> labels = new LinkedHashMap<>();
+    /** Was eine Taste tippt (Kennung -> Text). */
+    public final Map<String, String> outputs = new LinkedHashMap<>();
+    /** Eigene Reihen: "Ansicht:Reihe" -> Zeichen mit Leerzeichen getrennt. */
+    public final Map<String, String> rows = new LinkedHashMap<>();
+    /** Breite einzelner Tasten in Prozent (0 = ausgeblendet). */
+    public final Map<String, String> widths = new LinkedHashMap<>();
+
     public static String groupName(String part) {
         switch (part) {
             case BG: return "Hintergrund";
@@ -87,6 +108,16 @@ public class Design {
         o.put("oneHandWidth", oneHandWidth);
         o.put("popup", popup);
         o.put("barHeight", barHeight);
+        o.put("keyLayout", keyLayout);
+        o.put("labelCase", labelCase);
+        o.put("iconStyle", iconStyle);
+        o.put("emojiKey", emojiKey);
+        o.put("toolbar", toolbar);
+        o.put("extraRow", extraRow);
+        o.put("labels", new JSONObject(labels));
+        o.put("outputs", new JSONObject(outputs));
+        o.put("rows", new JSONObject(rows));
+        o.put("widths", new JSONObject(widths));
         return o;
     }
 
@@ -110,13 +141,32 @@ public class Design {
         d.oneHandWidth = o.optInt("oneHandWidth", d.oneHandWidth);
         d.popup = o.optBoolean("popup", d.popup);
         d.barHeight = o.optInt("barHeight", d.barHeight);
+        d.keyLayout = o.optString("keyLayout", d.keyLayout);
+        d.labelCase = o.optInt("labelCase", d.labelCase);
+        d.iconStyle = o.optInt("iconStyle", d.iconStyle);
+        d.emojiKey = o.optBoolean("emojiKey", d.emojiKey);
+        d.toolbar = o.optBoolean("toolbar", d.toolbar);
+        d.extraRow = o.optString("extraRow", d.extraRow);
+        readMap(o.optJSONObject("labels"), d.labels);
+        readMap(o.optJSONObject("outputs"), d.outputs);
+        readMap(o.optJSONObject("rows"), d.rows);
+        readMap(o.optJSONObject("widths"), d.widths);
         for (String g : GROUPS) d.styleFor(g, null);
         return d;
     }
 
+    private static void readMap(JSONObject o, Map<String, String> into) {
+        if (o == null) return;
+        Iterator<String> it = o.keys();
+        while (it.hasNext()) {
+            String k = it.next();
+            into.put(k, o.optString(k, ""));
+        }
+    }
+
     // ---------- Vorlagen (nur Startpunkte, danach ist alles frei änderbar) ----------
 
-    public static final String[] PRESETS = {"Glas hell", "Glas dunkel", "Neon", "Sonnenuntergang", "Klassisch"};
+    public static final String[] PRESETS = {"Glas hell", "Glas dunkel", "Schreibmaschine", "Neon", "Sonnenuntergang", "Klassisch"};
 
     public static Design preset(String which) {
         Design d = new Design();
@@ -131,6 +181,26 @@ public class Design {
                 en.color1 = 0xFF0A84FF; en.glass = 25; en.textColor = 0xFFFFFFFF; en.borderColor = 0x55FFFFFF;
                 bar.color1 = 0x00000000; bar.textColor = 0xFFFFFFFF; bar.glass = 0; bar.border = 0; bar.shadow = 0; bar.textSize = 17;
                 break;
+            case "Schreibmaschine": {
+                bg.color1 = 0xFF34302F; bg.color2 = 0xFF1E1B1B; bg.gradient = true; bg.glass = 0; bg.border = 0; bg.shadow = 0; bg.corner = 0;
+                for (Style k : new Style[]{let, spec, sp, en}) {
+                    k.color1 = 0xFF2A2A2A; k.color2 = 0xFF020202; k.gradient = true; k.glass = 0; k.corner = 7;
+                    k.border = 22; k.borderGradient = true; k.borderColor = 0xFFF2F2F2; k.borderColor2 = 0xFF5A5A5A;
+                    k.shadow = 40; k.font = "schreibmaschine"; k.textColor = 0xFFE10600; k.textSize = 26;
+                }
+                spec.textColor = 0xFFEDEDED;
+                sp.textColor = 0xFFEDEDED; sp.textSize = 18;
+                en.textColor = 0xFFEDEDED;
+                bar.color1 = 0x00000000; bar.glass = 0; bar.border = 0; bar.shadow = 0; bar.textColor = 0xFFE10600; bar.textSize = 17; bar.font = "schreibmaschine";
+                Style shiftKey = spec.copy();
+                shiftKey.color1 = 0xFFFFFFFF; shiftKey.gradient = false; shiftKey.border = 0; shiftKey.textColor = 0xFFE10600; shiftKey.textSize = 30;
+                d.parts.put("key:⇧", shiftKey);
+                d.labelCase = 1;
+                d.keyLayout = "qwerty";
+                d.gap = 8;
+                d.heightPct = 112;
+                break;
+            }
             case "Neon":
                 bg.color1 = 0xFF0B0221; bg.color2 = 0xFF1A0640; bg.gradient = true; bg.glass = 0; bg.border = 0; bg.shadow = 0; bg.corner = 0;
                 let.color1 = 0x1A00E5FF; let.glass = 0; let.border = 14; let.borderColor = 0xFF00E5FF; let.glow = 60; let.textColor = 0xFF9FF6FF; let.shadow = 0;

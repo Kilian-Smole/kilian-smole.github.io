@@ -43,6 +43,40 @@ public class Store {
         return prefs(c).getInt(key, def);
     }
 
+    /** Aktive Sprachen in der Reihenfolge, wie die Globus-Taste sie durchschaltet. */
+    public static String[] languages(Context c) {
+        String raw = prefs(c).getString("languages", "de,en");
+        List<String> out = new ArrayList<>();
+        for (String p : raw.split(",")) {
+            p = p.trim();
+            if (p.isEmpty() || out.contains(p)) continue;
+            for (String code : Sprachen.CODES) if (code.equals(p)) out.add(p);
+        }
+        if (out.isEmpty()) out.add("de");
+        return out.toArray(new String[0]);
+    }
+
+    public static void setLanguages(Context c, List<String> codes) {
+        prefs(c).edit().putString("languages", android.text.TextUtils.join(",", codes)).apply();
+    }
+
+    /** Sprache, die gerade aktiv ist (für Belegung und Leertaste). */
+    public static String activeLanguage(Context c) {
+        String[] all = languages(c);
+        String a = prefs(c).getString("language_now", all[0]);
+        for (String l : all) if (l.equals(a)) return a;
+        return all[0];
+    }
+
+    public static void setActiveLanguage(Context c, String code) {
+        prefs(c).edit().putString("language_now", code).apply();
+    }
+
+    /** "Sprache automatisch erkennen": Leertaste und Belegung folgen dem, was man tippt. */
+    public static boolean autoLanguage(Context c) {
+        return prefs(c).getBoolean("language_auto", true);
+    }
+
     public static String data(Context c, String key) {
         return prefs(c).getString(key, "").trim();
     }

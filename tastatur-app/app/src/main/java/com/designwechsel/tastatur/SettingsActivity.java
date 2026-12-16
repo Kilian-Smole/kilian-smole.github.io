@@ -1180,9 +1180,9 @@ public class SettingsActivity extends Activity {
             d.altHints = on;
             afterEdit();
         }));
-        panel.addView(Ui.switchRow(this, "Leiste über die ganze Breite", "5 Symbole wie bei der Schreibmaschine: ⚙ Notizen GIF Mikrofon Sticker", d.toolbarItems != null && !d.toolbarItems.isEmpty(), (b, on) -> {
+        panel.addView(Ui.switchRow(this, "Leiste über die ganze Breite", "Symbole wie bei der Schreibmaschine: ⚙ Notizen GIF 🔍 Mikrofon Sticker", d.toolbarItems != null && !d.toolbarItems.isEmpty(), (b, on) -> {
             remember();
-            d.toolbarItems = on ? "gear,notes,gif,mic,sticker" : "";
+            d.toolbarItems = on ? "gear,notes,gif,search,mic,sticker" : "";
             afterEdit();
         }));
         panel.addView(Ui.switchRow(this, "Nur eine Sprache auf der Leertaste", "Statt „Deutsch · English“", d.spaceOneLanguage, (b, on) -> {

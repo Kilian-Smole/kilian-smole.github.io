@@ -398,7 +398,7 @@ public class Design {
                 d.widths.put("Enter", "75");
                 d.gap = 7;
                 d.altHints = false;
-                d.toolbarItems = "gear,notes,gif,mic,sticker";
+                d.toolbarItems = "gear,notes,gif,search,mic,sticker";
                 d.spaceOneLanguage = true;
                 break;
             }

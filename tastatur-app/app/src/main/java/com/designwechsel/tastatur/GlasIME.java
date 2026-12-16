@@ -375,12 +375,59 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
             case "mic":
                 startVoice();
                 break;
+            case "search":
+                webSearch();
+                break;
             case "onehand":
                 setOneHand(design.oneHand == 0 ? 2 : 0);
                 design = Store.current(this);
                 rebuild();
                 break;
         }
+    }
+
+    /**
+     * Öffnet Google (oder den Browser) mit dem markierten oder getippten Text.
+     * Die Tastatur selbst geht dabei nicht ins Internet.
+     */
+    private void webSearch() {
+        if (password) return;
+        commitComposing(false);
+        String q = "";
+        InputConnection ic = getCurrentInputConnection();
+        if (ic != null) {
+            CharSequence sel = ic.getSelectedText(0);
+            if (sel != null && sel.toString().trim().length() > 0) {
+                q = sel.toString();
+            } else {
+                CharSequence before = ic.getTextBeforeCursor(300, 0);
+                CharSequence after = ic.getTextAfterCursor(300, 0);
+                q = (before == null ? "" : before.toString()) + (after == null ? "" : after.toString());
+            }
+        }
+        q = q.trim().replaceAll("\\s+", " ");
+        if (q.length() > 300) q = q.substring(q.length() - 300);
+        requestHideSelf(0);
+        Intent search = new Intent(Intent.ACTION_WEB_SEARCH);
+        search.putExtra(android.app.SearchManager.QUERY, q);
+        search.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(search);
+            return;
+        } catch (RuntimeException ignored) {
+        }
+        Intent view = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(searchUrl(q)));
+        view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(view);
+        } catch (RuntimeException e) {
+            android.widget.Toast.makeText(this, "Keine Such-App oder kein Browser gefunden.", android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+
+    static String searchUrl(String q) {
+        if (q == null || q.trim().isEmpty()) return "https://www.google.com/";
+        return "https://www.google.com/search?q=" + android.net.Uri.encode(q.trim());
     }
 
     /** Wechselt zur Spracheingabe des Handys (z.B. Google), falls vorhanden. */

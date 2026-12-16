@@ -58,7 +58,16 @@ public class KeyboardView extends View {
         public void onResize(KeyboardLayout.Key k, float widthFactor, float heightFactor) {}
     }
 
-    public static final String[] TOOLS = {"clipboard", "emoji", "mic", "onehand"};
+    /** Fügt den Google-Knopf in eine eigene Leiste ein (vor dem Mikrofon). */
+    static String[] withSearch(String[] items) {
+        for (String t : items) if ("search".equals(t)) return items;
+        java.util.List<String> l = new java.util.ArrayList<>(java.util.Arrays.asList(items));
+        int i = l.indexOf("mic");
+        l.add(i < 0 ? l.size() : i, "search");
+        return l.toArray(new String[0]);
+    }
+
+    public static final String[] TOOLS = {"clipboard", "emoji", "search", "mic", "onehand"};
     private RectF[] toolRects = {new RectF(), new RectF(), new RectF(), new RectF()};
     private String[] tools = TOOLS;
     /** true: eigene Leiste über die ganze Breite (ohne extra Zahnrad und Pfeil). */
@@ -86,6 +95,8 @@ public class KeyboardView extends View {
     private final RectF barRect = new RectF();
     private final RectF gearRect = new RectF();
     private final RectF hideRect = new RectF();
+    /** Google-Knopf neben den Wortvorschlägen. */
+    private final RectF searchRect = new RectF();
     private final RectF sideRect = new RectF();
     private final RectF[] chipRects = {new RectF(), new RectF(), new RectF()};
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -254,11 +265,12 @@ public class KeyboardView extends View {
         float icon = barHeight();
         gearRect.set(0, barRect.top, icon, barRect.bottom);
         hideRect.set(w - icon, barRect.top, w, barRect.bottom);
-        float cw = (w - icon * 2) / 3f;
+        searchRect.set(w - icon * 2, barRect.top, w - icon, barRect.bottom);
+        float cw = (w - icon * 3) / 3f;
         for (int i = 0; i < 3; i++) chipRects[i].set(icon + i * cw, barRect.top, icon + (i + 1) * cw, barRect.bottom);
         String items = design.toolbarItems == null ? "" : design.toolbarItems.trim();
         fullBar = !items.isEmpty();
-        tools = fullBar ? items.split("\\s*,\\s*") : TOOLS;
+        tools = fullBar ? withSearch(items.split("\\s*,\\s*")) : TOOLS;
         if (toolRects.length != tools.length) {
             toolRects = new RectF[tools.length];
             for (int i = 0; i < tools.length; i++) toolRects[i] = new RectF();
@@ -347,6 +359,7 @@ public class KeyboardView extends View {
                 Icons.draw(c, tools[i], toolRects[i].centerX(), barRect.centerY(), iconSize, bs.textColor, false);
             return;
         }
+        Icons.draw(c, "search", searchRect.centerX(), barRect.centerY(), iconSize, bs.textColor, false);
         setupText(bs, 1f);
         for (int i = 0; i < 3; i++) {
             Chip chip = chipAt(i);
@@ -809,6 +822,10 @@ public class KeyboardView extends View {
                     return;
                 }
             }
+            return;
+        }
+        if (x >= searchRect.left) {
+            listener.onTool("search");
             return;
         }
         for (int i = 0; i < 3; i++) {

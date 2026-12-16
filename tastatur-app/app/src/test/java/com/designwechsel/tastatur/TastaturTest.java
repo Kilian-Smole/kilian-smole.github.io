@@ -377,4 +377,15 @@ public class TastaturTest {
         assertFalse("Passwort nicht gelernt", Brain.get(ApplicationProvider.getApplicationContext()).isKnown("geheimwortxyz"));
         for (KeyboardView.Chip ch : ime.view.getChips()) assertTrue("keine Vorschläge im Passwortfeld", ch == null);
     }
+
+    @Test
+    public void googleKnopf() {
+        assertEquals("https://www.google.com/search?q=wann%20starb%20chester%20bennington",
+                GlasIME.searchUrl("  wann starb chester bennington "));
+        assertEquals("https://www.google.com/", GlasIME.searchUrl(""));
+        String[] t = KeyboardView.withSearch(new String[]{"gear", "notes", "gif", "mic", "sticker"});
+        assertEquals("gear,notes,gif,search,mic,sticker", String.join(",", t));
+        assertEquals(6, KeyboardView.withSearch(t).length);
+        assertTrue(java.util.Arrays.asList(KeyboardView.TOOLS).contains("search"));
+    }
 }

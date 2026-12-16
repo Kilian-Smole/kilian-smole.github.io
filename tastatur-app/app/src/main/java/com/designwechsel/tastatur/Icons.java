@@ -126,6 +126,15 @@ public final class Icons {
                 }
                 break;
             }
+            case "search": {
+                // Lupe
+                float r = h * 0.5f;
+                float mx = cx - h * 0.2f, my = cy - h * 0.2f;
+                c.drawCircle(mx, my, r, st);
+                float d = r * 0.7071f;
+                c.drawLine(mx + d, my + d, cx + h * 0.8f, cy + h * 0.8f, st);
+                break;
+            }
             case "mic": {
                 R.set(cx - h * 0.3f, cy - h * 0.95f, cx + h * 0.3f, cy + h * 0.25f);
                 c.drawRoundRect(R, h * 0.3f, h * 0.3f, filled ? fi : st);

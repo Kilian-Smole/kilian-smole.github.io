@@ -30,6 +30,8 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
     private static final int D_NONE = 0, D_NAME = 1, D_EMAIL = 2, D_PHONE = 3, D_ADDRESS = 4, D_ZIP = 5, D_CITY = 6;
 
     KeyboardView view;
+    /** Google-Suche in der Tastatur. */
+    SearchPanel search;
     private Predictor brain;
     private Design design;
 
@@ -92,6 +94,7 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
             design = Store.current(this);
             if (view != null) {
                 view.setDesign(design);
+        if (search != null) search.setDesign(design);
                 rebuild();
             }
         }
@@ -117,6 +120,7 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
     public View onCreateInputView() {
         view = new KeyboardView(this);
         view.setDesign(design);
+        if (search != null) search.setDesign(design);
         if (Build.VERSION.SDK_INT >= 35) {
             // ab Android 15 liegt die Tastatur unter der Navigationsleiste: Platz lassen
             view.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -132,6 +136,24 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
                 return insets;
             });
         }
+        search = new SearchPanel(this, new SearchPanel.Host() {
+            @Override public void insert(String text) {
+                InputConnection ic = getCurrentInputConnection();
+                if (ic == null) return;
+                commitComposing(false);
+                ic.commitText(text, 1);
+            }
+            @Override public void showKeys(boolean show) {
+                view.setVisibility(show ? View.VISIBLE : View.GONE);
+            }
+            @Override public int keysHeight() {
+                return view.getHeight();
+            }
+            @Override public void closed() {
+                updateChips();
+            }
+        });
+        search.setDesign(design);
         view.setListener(new KeyboardView.Listener() {
             @Override public void onKey(KeyboardLayout.Key k) { handleKey(k); }
             @Override public void onAlt(KeyboardLayout.Key k, String text) { typeText(text); }
@@ -145,7 +167,11 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
             @Override public void onOneHand(int m) { setOneHand(m); }
             @Override public void onTool(String t) { handleTool(t); }
         });
-        return view;
+        android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        box.addView(search, new android.widget.LinearLayout.LayoutParams(-1, -2));
+        box.addView(view, new android.widget.LinearLayout.LayoutParams(-1, -2));
+        return box;
     }
 
     // ------------------------------------------------------------------ Feld erkennen
@@ -206,6 +232,7 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
         shift = 0;
         if (view != null) {
             view.setDesign(design);
+        if (search != null) search.setDesign(design);
             view.setSwipeEnabled(!password && Store.flag(this, Store.SWIPE));
             view.setShowBar(!password);
         }
@@ -246,6 +273,7 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
     private void rebuild() {
         if (view == null) return;
         view.setDesign(design);
+        if (search != null) search.setDesign(design);
         view.setLayout(KeyboardLayout.build(mode, field, design, enterLabel, emojiPage, lang));
         view.setShift(shift);
         view.setLanguage(lang);
@@ -255,6 +283,7 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
     @Override
     public void onFinishInputView(boolean finishingInput) {
         super.onFinishInputView(finishingInput);
+        if (search != null) search.close();
         Brain.save(this);
     }
 
@@ -266,7 +295,16 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
 
     // ------------------------------------------------------------------ Tasten
 
+    boolean searchOpen() {
+        return search != null && search.isOpen();
+    }
+
     void handleKey(KeyboardLayout.Key k) {
+        if (searchOpen()) {
+            if (k.type == KeyboardLayout.SPACE) { search.type(" "); return; }
+            if (k.type == KeyboardLayout.DELETE) { search.delete(); return; }
+            if (k.type == KeyboardLayout.ENTER) { search.submit(); return; }
+        }
         if (k.type != KeyboardLayout.DELETE) undoOriginal = null;
         switch (k.type) {
             case KeyboardLayout.CHAR:
@@ -387,42 +425,30 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
     }
 
     /**
-     * Öffnet Google (oder den Browser) mit dem markierten oder getippten Text.
-     * Die Tastatur selbst geht dabei nicht ins Internet.
+     * Öffnet die Google-Suche in der Tastatur (wie bei Gboard). Die Tasten
+     * tippen dann in die Suchzeile, Enter zeigt die Ergebnisse von Google.
+     * Vorbelegt wird nur markierter Text.
      */
     private void webSearch() {
-        if (password) return;
+        if (password || search == null) return;
+        if (search.isOpen()) {
+            search.close();
+            return;
+        }
         commitComposing(false);
         String q = "";
         InputConnection ic = getCurrentInputConnection();
         if (ic != null) {
             CharSequence sel = ic.getSelectedText(0);
-            if (sel != null && sel.toString().trim().length() > 0) {
-                q = sel.toString();
-            } else {
-                CharSequence before = ic.getTextBeforeCursor(300, 0);
-                CharSequence after = ic.getTextAfterCursor(300, 0);
-                q = (before == null ? "" : before.toString()) + (after == null ? "" : after.toString());
-            }
+            if (sel != null) q = sel.toString().trim().replaceAll("\\s+", " ");
         }
-        q = q.trim().replaceAll("\\s+", " ");
-        if (q.length() > 300) q = q.substring(q.length() - 300);
-        requestHideSelf(0);
-        Intent search = new Intent(Intent.ACTION_WEB_SEARCH);
-        search.putExtra(android.app.SearchManager.QUERY, q);
-        search.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            startActivity(search);
-            return;
-        } catch (RuntimeException ignored) {
+        if (q.length() > 300) q = q.substring(0, 300);
+        search.open(q);
+        if (mode != KeyboardLayout.LETTERS) {
+            mode = KeyboardLayout.LETTERS;
+            rebuild();
         }
-        Intent view = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(searchUrl(q)));
-        view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            startActivity(view);
-        } catch (RuntimeException e) {
-            android.widget.Toast.makeText(this, "Keine Such-App oder kein Browser gefunden.", android.widget.Toast.LENGTH_LONG).show();
-        }
+        updateChips();
     }
 
     static String searchUrl(String q) {
@@ -460,6 +486,14 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
         undoOriginal = null;
         if (shift > 0 && mode == KeyboardLayout.LETTERS && t.length() == 1 && Character.isLetter(t.charAt(0)) && !t.equals("ß"))
             t = Sprachen.upper(t, lang);
+        if (searchOpen()) {
+            search.type(t);
+            if (shift == 1) {
+                shift = 0;
+                view.setShift(0);
+            }
+            return;
+        }
         boolean word = isWordChar(t);
         if (word && !noSuggest && !password) {
             lastSwipe = null;
@@ -616,6 +650,7 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
     // ------------------------------------------------------------------ Wischen
 
     void handleSwipe(String keys) {
+        if (searchOpen()) return;
         InputConnection ic = getCurrentInputConnection();
         if (ic == null || !Brain.ready()) return;
         String prev = composing.length() > 0 ? composing.toString() : previousWord();
@@ -666,6 +701,10 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
 
     void updateChips() {
         if (view == null) return;
+        if (searchOpen()) {
+            view.setChips(new ArrayList<>());
+            return;
+        }
         List<KeyboardView.Chip> special = new ArrayList<>();
         String typed = composing.toString();
         if (!password) {
@@ -797,6 +836,7 @@ public class GlasIME extends InputMethodService implements SharedPreferences.OnS
     }
 
     void handleChip(KeyboardView.Chip c) {
+        if (searchOpen()) return;
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         String prev = previousWord();

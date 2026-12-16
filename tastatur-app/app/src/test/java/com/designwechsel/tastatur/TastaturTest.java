@@ -388,4 +388,32 @@ public class TastaturTest {
         assertEquals(6, KeyboardView.withSearch(t).length);
         assertTrue(java.util.Arrays.asList(KeyboardView.TOOLS).contains("search"));
     }
+
+    @Test
+    public void googleSucheInDerTastatur() throws Exception {
+        TestIme ime = ime(InputType.TYPE_CLASS_TEXT);
+        type(ime, "hallo ");
+        String before = text(ime);
+        ime.handleTool("search");
+        assertTrue(ime.search.isOpen());
+        type(ime, "wann starb chester bennington");
+        ime.handleKey(key(ime, KeyboardLayout.DELETE));
+        type(ime, "n");
+        assertEquals("wann starb chester bennington", ime.search.query());
+        assertEquals(before, text(ime));
+        View box = (View) ime.search.getParent();
+        save(box, "google_suche", 1080);
+        ime.handleKey(key(ime, KeyboardLayout.ENTER));
+        assertTrue(ime.search.showingResults());
+        assertEquals(View.GONE, ime.view.getVisibility());
+        assertEquals("https://www.google.com/search?q=wann%20starb%20chester%20bennington",
+                org.robolectric.Shadows.shadowOf(ime.search.webView()).getLastLoadedUrl());
+        assertEquals("Tapferkeit", SearchPanel.unquote("\"Tapferkeit\""));
+        assertEquals("", SearchPanel.unquote("null"));
+        ime.search.close();
+        assertFalse(ime.search.isOpen());
+        assertEquals(View.VISIBLE, ime.view.getVisibility());
+        type(ime, "du");
+        assertTrue(text(ime).startsWith(before + "du"));
+    }
 }

@@ -2066,7 +2066,7 @@ function updateTool(){
 function dayNight(dt){
   S.tod += dt/60; if (S.tod >= 24){ S.tod -= 24; S.day++; }
   const hr = Math.floor(S.tod);
-  if (hr !== wxHour){ wxHour = hr; const r = Math.random(); weather = weather === 'regen' ? (r < .45 ? 'regen' : 'wolkig') : weather === 'wolkig' ? (r < .25 ? 'regen' : r < .6 ? 'wolkig' : 'sonnig') : (r < .2 ? 'wolkig' : 'sonnig'); }
+  if (hr !== wxHour){ wxHour = hr; const r = Math.random(); weather = r < (weather === 'wolkig' ? .5 : .2) ? 'wolkig' : 'sonnig'; /* kein Regen: im Regen konnte man nichts ernten */ }
   wet = Math.max(0, Math.min(1, wet + (weather === 'regen' ? dt*.04 : -dt*.012)));
   const el = Math.sin((S.tod - 6)/12*Math.PI), day = Math.max(0, Math.min(1, el*3 + .15)), dusk = Math.max(0, 1 - Math.abs(el)*5)*(S.tod < 12 ? .7 : 1);
   const cloudy = weather === 'sonnig' ? 1 : weather === 'wolkig' ? .62 : .4;

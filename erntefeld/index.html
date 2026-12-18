@@ -227,7 +227,7 @@ S.combine = S.combine || 'std'; S.combines = S.combines || ['std'];
 S.tools = S.tools || ['trailer']; S.tool = S.tool || 'trailer';
 S.ach = S.ach || []; S.st = Object.assign({ ha:0, bales:0, contracts:0 }, S.st || {});
 S.helper = S.helper ?? true;
-S.workers = S.workers || 0; S.auto = S.auto || [];
+S.workers = S.workers || 0; S.auto = S.auto || []; if (!(S.money >= 0)) S.money = 0;
 const FOC = { x:0, z:2 };   // Mittelpunkt für Pflanzen/Gras: das aktive Fahrzeug
 const COMBINES = {
   std:   { name:'Standard (rot)',  color:'#8f1a14', cost:0,     tank:1,   header:0,   speed:0 },
@@ -1345,9 +1345,9 @@ function fieldWork(){
       }
       const [from, to, code] = TOOLCODE[k];
       if (f.state[ci] !== from && !(k === 'grubber' && f.state[ci] === 0)) continue;
-      if (k === 'seeder' && S.money < .04*cs*cs){ if (lockToastT <= 0){ toast('Kein Geld für Saatgut'); lockToastT = 4; } continue; }
+      if (k === 'seeder' && S.money < SEED*cs*cs){ if (lockToastT <= 0){ toast('Kein Geld für Saatgut'); lockToastT = 4; } continue; }
       f.state[ci] = to; f.sdata[pix] = code; changed++;
-      if (k === 'grubber') f.cult++; else { f.sown++; S.money -= .04*cs*cs; }
+      if (k === 'grubber') f.cult++; else { f.sown++; S.money -= SEED*cs*cs; }
       const mi = f.map[ci]; if (mi >= 0) for (let q = 0; q < f.per; q++) placePlant(f, ci, q, mi + q, to);
     }
     if (changed){
@@ -1458,7 +1458,7 @@ function helperDrive(dt){
 // ---------- Mitarbeiter: erledigen Ernte, Grubbern und Säen automatisch ----------
 const WNAMES = ['Hans', 'Lena', 'Mehmet', 'Sophie', 'Paul', 'Mia', 'Jonas', 'Emma', 'Ali', 'Clara', 'Ben', 'Nora', 'Emil', 'Ida', 'Luca', 'Marie'];
 const wName = i => WNAMES[i % WNAMES.length] + (i >= WNAMES.length ? ' ' + (Math.floor(i/WNAMES.length) + 1) : '');
-const WAGE = .5;   // Lohn pro Sekunde, solange gearbeitet wird
+const SEED = .01;   // Saatgut pro Quadratmeter; Mitarbeiter kosten nur einmal beim Einstellen
 const hireCost = () => Math.round(1100*(1 + S.workers*.45)/100)*100;
 const HOFF = 5.9, JOBNAME = { harvest:'erntet', grubber:'grubbert', seeder:'sät' };
 const jobW = kind => kind === 'harvest' ? Math.max(9, hdrW()) : 8 + Math.min(6, S.lv.header*.4), workV = kind => Math.min(24, (kind === 'harvest' ? 11 : 13) + Math.max(0, maxVC() - 8)*.42);
@@ -1571,7 +1571,7 @@ function cellOp(f, r, c, kind, side){
     return true;
   }
   if (kind === 'grubber'){ if (st !== 0) return false; f.state[ci] = 3; f.sdata[pix] = 40; f.cult++; }
-  else { if (st !== 3) return false; f.state[ci] = 4; f.sdata[pix] = 80; f.sown++; S.money -= .04*cs*cs; }
+  else { if (st !== 3) return false; f.state[ci] = 4; f.sdata[pix] = 80; f.sown++; S.money -= Math.min(Math.max(0, S.money), SEED*cs*cs); }
   const mi = f.map[ci]; if (mi >= 0) for (let k = 0; k < f.per; k++) placePlant(f, ci, k, mi + k, f.state[ci]);
   return true;
 }
@@ -1628,7 +1628,7 @@ function workersTick(dt){
   for (const w of workers){
     if (w.phase === 'home'){ if (followPath(w, 15, dt) < 3){ w.phase = 'park'; w.o.v = 0; } continue; }
     if (!w.job) continue;
-    const o = w.o; S.money -= Math.min(Math.max(0, S.money), WAGE*dt);
+    const o = w.o; 
     if (w.phase === 'drive'){ const d = followPath(w, Math.max(18, workV(w.job)*1.2), dt); if (w.path.length === 1 && d < 2.5 + o.v*.15) w.phase = 'work'; continue; }
     if ((w.ez - o.z)*w.dir <= 0){ w.f.team.lane[w.lane] = 2; w.lane = -1;
       if (!pickLane(w)){ if (teamOf(w.f).length > 1) release(w); else finishJob(w); } continue; }
@@ -1771,7 +1771,7 @@ const SHOPVIEW = {
         ${o ? useBtn(`data-tool="${k}"`, on, 'Angehängt', 'Anhängen') : priceBtn(`data-tool="${k}"`, c.cost)}</div>`; }).join('');
   },
   team(){
-    let h = `<div class="sc wide"><div class="top"><span class="pic">${SHI.team}</span><div><b>Mitarbeiter einstellen (${S.workers} im Team)</b><br><small>Suchen sich selbst die beste Arbeit und teilen sich große Felder auf. Lohn: ${komma(WAGE)} pro Sekunde, nur während der Arbeit.</small></div></div>
+    let h = `<div class="sc wide"><div class="top"><span class="pic">${SHI.team}</span><div><b>Mitarbeiter einstellen (${S.workers} im Team)</b><br><small>Suchen sich selbst die beste Arbeit und teilen sich große Felder auf. Du bezahlst nur einmal beim Einstellen, danach kosten sie nichts mehr.</small></div></div>
       ${priceBtn('data-hire="1"', hireCost()).replace('Kaufen', 'Einstellen')}</div>`;
     for (const w of workers) h += `<div class="sc"><div class="top"><span class="pic">${SHI.team}</span><div><b>${w.name}</b><br><small>${wState(w)}</small></div></div></div>`;
     if (S.workers){

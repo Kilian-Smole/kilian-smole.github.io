@@ -32,3 +32,30 @@ Was neu ist:
   2. „Kontrollzentrum in allen Apps“ einschalten, in einer App unter der Statusleiste rechts nach unten wischen und prüfen, dass es aufgeht und man danach wieder in der App landet.
   3. Ein Video als Hintergrund wählen und prüfen, dass es läuft.
   4. Screenshots von Extras, Bildschirmzeit oben in der App-Liste und dem Kontrollzentrum zeigen.
+
+## Zusätzlich: Für jede neue Funktion ein Design erstellen (auch Live-Designs)
+
+Kilian möchte, dass du **zu allem Neuen ein fertiges Design** baust, damit er die Funktionen sofort schön sieht.
+Speichere jedes als eigenes Gesamt-Design (Design → „Als Design speichern“), mit einem klaren Namen.
+Sein aktuelles Design vorher sichern (💾 Sichern) und danach wieder einschalten, nichts überschreiben.
+
+1. **„Live Video“** – eigenes Video als Hintergrund (eins von seinen Videos aus Downloads/Galerie,
+   sonst ein passendes freies Video), Uhr hinter dem Motiv, Glas-Symbole.
+2. **„Live Glühwürmchen“** – dunkler Hintergrund mit Effekt ✦ Glühwürmchen, goldene Akzente.
+3. **„Live Herzen“** – rosa/rot mit Effekt ❤ Herzen.
+4. **„Live Herbst“** – warme Farben mit Effekt 🍂 Blätter.
+5. **„Fokus / Schule“** – ruhiges, schlichtes Design mit Fokus-Widget und Bildschirmzeit-Widget
+   auf dem Startbildschirm.
+6. **„Motiv-Uhr“** – eines seiner eigenen Bilder mit „✂️ Motiv ausschneiden“, Uhr hinter dem Motiv
+   (Sperr-Ansicht und Startbildschirm).
+7. **„Symbolpaket“** – nur wenn ein Symbolpaket installiert ist: Design damit.
+8. **„Tag & Nacht“** – zwei passende Designs (hell/dunkel) und unter Extras → „Designs nach Tageszeit“
+   morgens/mittags das helle, abends/nachts das dunkle einstellen.
+9. **„Neue Widgets“** – ein Design, das die neuen Widgets schön zeigt (Klapp-Uhr, Ring-Uhr, Woche,
+   Wasser-Zähler, Würfel, Emoji, Bildschirmzeit, Fokus).
+10. Für die **Glas-Tastatur** im Launcher: ein passendes Tastatur-Design zu jedem Live-Design
+    (gleiche Farben), in den Tastatur-Einstellungen gespeichert.
+
+Wenn etwas besser als festes Vorlagen-Design im Code wäre (damit es jeder bekommt), lege es zusätzlich
+in `GesamtDesigns` als eingebaute Vorlage an – aber **ohne** TikTok-Bilder.
+Zeig Kilian von jedem Design einen Screenshot (Startbildschirm + Sperr-Ansicht), und frag, welches er behalten will.

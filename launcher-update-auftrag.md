@@ -11,7 +11,7 @@ In der Cloud sind 5.7 bis 6.0 fertig geworden. Cloud-Dateien lassen sich nicht d
    git merge origin/claude/tastatur-im-launcher
    ```
    Lies danach `WEITERARBEITEN.md`, dort steht alles Neue.
-2. Bauen und testen: `gradlew testDebugUnitTest assembleDebug` (16 Tests sollen grün sein).
+2. Bauen und testen: `gradlew testDebugUnitTest assembleDebug` (25 Tests sollen grün sein).
    Neue Abhängigkeit: `play-services-mlkit-subject-segmentation` (lädt Gradle von Google).
 3. Per USB **drüber installieren, NICHT deinstallieren** (`adb install -r …`), damit alle
    Einstellungen, Designs und die Tastatur bleiben. Danach muss in App-Info **6.0** stehen.

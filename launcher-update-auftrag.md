@@ -1,7 +1,7 @@
-# Auftrag für die PC-Session: Design-Wechsel auf 5.8 bringen
+# Auftrag für die PC-Session: Design-Wechsel auf 5.9 bringen
 
 Kilians Handy hat Design-Start **5.6**, von dir (PC) gebaut und per USB installiert, mit deinem Schlüssel.
-In der Cloud sind 5.7 und 5.8 fertig geworden. Cloud-Dateien lassen sich nicht drüber installieren
+In der Cloud sind 5.7 und 5.9 fertig geworden. Cloud-Dateien lassen sich nicht drüber installieren
 (anderer Schlüssel). Deshalb bitte du:
 
 1. Code holen (eigene ungespeicherte Änderungen vorher committen oder stashen, nichts wegwerfen):
@@ -14,14 +14,14 @@ In der Cloud sind 5.7 und 5.8 fertig geworden. Cloud-Dateien lassen sich nicht d
 2. Bauen und testen: `gradlew testDebugUnitTest assembleDebug` (16 Tests sollen grün sein).
    Neue Abhängigkeit: `play-services-mlkit-subject-segmentation` (lädt Gradle von Google).
 3. Per USB **drüber installieren, NICHT deinstallieren** (`adb install -r …`), damit alle
-   Einstellungen, Designs und die Tastatur bleiben. Danach muss in App-Info **5.8** stehen.
+   Einstellungen, Designs und die Tastatur bleiben. Danach muss in App-Info **5.9** stehen.
 4. Ausprobieren und Kilian Screenshots zeigen:
    - Sperr-Ansicht-Einstellungen → „✂️ Motiv ausschneiden“ mit einem seiner eigenen Bilder
      (Motiv wird automatisch erkannt, mit dem Finger nachbessern) → „👀 Vorschau ansehen“:
      die Uhr liegt hinter dem Motiv.
-   - Design → „Bilder, Sichern …“ → „💾 Sichern“ einmal ausführen. Ab 5.8 ist die Tastatur mit drin.
+   - Design → „Bilder, Sichern …“ → „💾 Sichern“ einmal ausführen. Ab 5.9 ist die Tastatur mit drin.
 5. Danach den Branch in `main` übernehmen und hochladen.
 
 Was neu ist:
 - **5.7:** „Uhr hinter dem Motiv“ bei jedem Bild (`FreistellenActivity`), auch für die Startbildschirm-Uhr.
-- **5.8:** Die Sicherung nimmt auch Tastatur-Designs, gelernte Wörter, ausgeschnittene Motive und Widget-Bilder mit.
+- **5.9:** Die Sicherung nimmt auch Tastatur-Designs, gelernte Wörter, ausgeschnittene Motive und Widget-Bilder mit.
